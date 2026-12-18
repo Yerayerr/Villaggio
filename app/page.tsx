@@ -187,24 +187,34 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <TrendChart rows={kpis.filter((k) => k.month <= selected)} lang={lang} t={{ tSales: t.tSales, tRev: t.tRev, tGap: t.tGap, tPsqm: t.tPsqm, tYield: t.tYield, lSales: t.lSales, lOwed: t.lOwed, lBooked: t.lBooked, lGap: t.lGap, lPsqm: t.lPsqm, lYield: t.lYield }} />
         </div>
 
-        <div className="card span-2" id="rent-changes">
+        <div className="card span-4" id="rent-changes">
           <div className="card-head"><h3>{t.rentChangesTitle}</h3><span className="muted small">{t.window}</span></div>
-          <ul className="actions">
-            {reminders.map((r, i) => (
-              <li key={i} className={r.date < today ? "past" : ""}>
-                <div className={"date-chip k-" + r.kind}><b>{Number(r.date.slice(8, 10))}</b><span>{monthShort(r.date, lang)}</span></div>
-                <div className="grow">
-                  <div className="list-title">{titleCase(r.tenant.name)} <span className="muted tiny">· {r.title}</span></div>
-                  <div className="muted tiny">{r.detail}</div>
+          <div className="split">
+            {(["new", "renewal"] as const).map((g) => {
+              const list = reminders.filter((r) => r.group === g);
+              return (
+                <div key={g}>
+                  <div className="split-h"><b>{g === "new" ? t.newTenantsH : t.renewalsH}</b> <span className="muted tiny">{g === "new" ? t.newTenantsSub : t.renewalsSub}</span></div>
+                  <ul className="actions">
+                    {list.map((r, i) => (
+                      <li key={i} className={r.date < today ? "past" : ""}>
+                        <div className={"date-chip k-" + r.kind}><b>{Number(r.date.slice(8, 10))}</b><span>{monthShort(r.date, lang)}</span></div>
+                        <div className="grow">
+                          <div className="list-title">{titleCase(r.tenant.name)} <span className="muted tiny">· {r.title}</span></div>
+                          <div className="muted tiny">{r.detail}</div>
+                        </div>
+                        {r.kind === "opening" ? <Pill tone="blue">{t.pillOpening}</Pill> : r.kind === "renewal" ? <Pill tone="blue">{t.pillRenewal}</Pill> : r.kind === "rent_up" || r.kind === "pct_up" ? <Pill tone="green">{t.pillIncrease}</Pill> : r.kind === "pct_down" || r.kind === "rent_down" ? <Pill tone="orange">{t.pillDecrease}</Pill> : <Pill tone="grey">{t.pillRelief}</Pill>}
+                      </li>
+                    ))}
+                    {list.length === 0 && <li className="muted">{t.nothing}</li>}
+                  </ul>
                 </div>
-                {r.kind === "opening" ? <Pill tone="blue">{t.pillOpening}</Pill> : r.kind === "rent_up" || r.kind === "pct_up" ? <Pill tone="green">{t.pillIncrease}</Pill> : r.kind === "pct_down" || r.kind === "rent_down" ? <Pill tone="orange">{t.pillDecrease}</Pill> : <Pill tone="grey">{t.pillRelief}</Pill>}
-              </li>
-            ))}
-            {reminders.length === 0 && <li className="muted">{t.nothing}</li>}
-          </ul>
+              );
+            })}
+          </div>
         </div>
 
-        <div className="card span-2">
+        <div className="card span-4">
           <div className="card-head"><h3>{t.movers}</h3><span className="muted small">{ml(selected)} {t.vs} {lyLabel}</span></div>
           <div className="movers">
             <div>

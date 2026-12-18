@@ -87,7 +87,7 @@ export default async function Tenants({ searchParams }: { searchParams: Promise<
             <tbody>
               {rows.map(({ x, rs, sales, yoy, psqm, gap, rent }) => (
                 <tr key={x.id}>
-                  <td><div className="cell-name"><Avatar name={x.name} /><div><div className="list-title">{titleCase(x.name)}</div><div className="muted tiny">{titleCase(x.category ?? "")}</div></div></div></td>
+                  <td><div className="cell-name"><Avatar name={x.name} /><div><div className="list-title">{titleCase(x.name)}</div><div className="muted tiny">{titleCase(x.category ?? "")}{x.contract_type === "renewal" ? <> · <span className="tag-renewal">{t.contractRenewal}{x.contract_start ? ` ${dateLabel(x.contract_start, lang)}` : ""}</span></> : null}</div></div></div></td>
                   <td><Pill tone={rs ? "green" : x.scheme === "stepped" ? "blue" : "grey"}>{t.schemes[x.scheme]}</Pill></td>
                   <td className="muted">{x.unit ?? "–"}</td>
                   <td className="r">{x.sqm ? x.sqm.toLocaleString(lang === "id" ? "id-ID" : "en-US", { maximumFractionDigits: 0 }) : "–"}</td>

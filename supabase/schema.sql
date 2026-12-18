@@ -99,3 +99,8 @@ alter table public.tenants add column scheme text not null default 'revenue_shar
   add column monthly_sc numeric;
 alter table public.lease_terms drop constraint lease_terms_kind_check;
 alter table public.lease_terms add constraint lease_terms_kind_check check (kind in ('minimum','percentage','rent'));
+
+-- First contract vs renewal (occupancy database timeline)
+alter table public.tenants add column contract_type text check (contract_type in ('new','renewal')),
+  add column contract_start date,
+  add column first_opened date;

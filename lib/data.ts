@@ -24,6 +24,9 @@ export type Tenant = {
   scheme: "revenue_sharing" | "stepped" | "flat" | "flat_short";
   monthly_rent: number | null;
   monthly_sc: number | null;
+  contract_type: "new" | "renewal" | null;
+  contract_start: string | null;
+  first_opened: string | null;
 };
 
 export type TenantMonth = {

@@ -215,3 +215,10 @@ kbd { font-size: 11px; background: var(--bg); border-radius: 6px; padding: 2px 6
 .mix-list a { color: inherit; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; }
 .mix-list a:hover { color: #1f6b45; }
 .date-chip.k-rent_down { background: #fff1e6; color: #c2410c; }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.split-h { margin: 2px 0 10px; display: flex; flex-direction: column; gap: 2px; }
+.split .actions { max-height: 460px; overflow-y: auto; }
+@media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
+.date-chip.k-renewal { background: #e8f0fe; color: #1d4ed8; }
+.tag-renewal { color: #1d4ed8; font-weight: 600; }
+.movers { grid-template-columns: 1fr 1fr; }

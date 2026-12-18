@@ -5,7 +5,9 @@ import { dateLabel, rp } from "./format";
 export type Reminder = {
   date: string;
   tenant: Tenant;
-  kind: "opening" | "rent_up" | "rent_down" | "pct_up" | "pct_down" | "relief_ends";
+  kind: "opening" | "renewal" | "rent_up" | "rent_down" | "pct_up" | "pct_down" | "relief_ends";
+  /** first contract (new tenant) or a renewal of an earlier contract */
+  group: "new" | "renewal";
   title: string;
   detail: string;
 };
@@ -38,19 +40,23 @@ export function buildReminders(
   const active = (id: number) => byId.get(id)?.status === "active";
   const out: Reminder[] = [];
 
+  const groupOf = (t: Tenant): "new" | "renewal" => (t.contract_type === "renewal" ? "renewal" : "new");
   for (const t of tenants) {
-    if (t.status === "active" && inWindow(t.lease_start)) {
-      const pct = terms.find((x) => x.tenant_id === t.id && x.kind === "percentage" && x.rent_pct)?.rent_pct;
-      const min = terms.filter((x) => x.tenant_id === t.id && x.kind === "minimum" && x.start_date && x.start_date <= (t.lease_start as string)).at(-1)?.min_rent;
-      const rent = terms.find((x) => x.tenant_id === t.id && x.kind === "rent" && x.start_date === t.lease_start)?.min_rent ?? t.monthly_rent;
-      out.push({
-        date: t.lease_start!,
-        tenant: t,
-        kind: "opening",
-        title: t.lease_start! > today ? T.rOpening : T.rJustOpened,
-        detail: [t.unit, T.schemes[t.scheme] ?? null, pct ? `${fmtPct(pct)} ${T.ofSales}` : null, min ? `${T.minRent} ${fmtRp(min)}${T.perMonth}` : null, t.scheme !== "revenue_sharing" && rent ? `${T.rentLabel} ${fmtRp(rent)}${T.perMonth}` : null].filter(Boolean).join(" · "),
-      });
-    }
+    if (t.status !== "active") continue;
+    const renewal = groupOf(t) === "renewal";
+    const start = renewal ? t.contract_start : t.first_opened ?? t.lease_start;
+    if (!start || !inWindow(start)) continue;
+    const pct = terms.find((x) => x.tenant_id === t.id && x.kind === "percentage" && x.rent_pct)?.rent_pct;
+    const min = terms.filter((x) => x.tenant_id === t.id && x.kind === "minimum" && x.start_date && x.start_date <= start).at(-1)?.min_rent;
+    const rent = terms.find((x) => x.tenant_id === t.id && x.kind === "rent" && x.start_date === start)?.min_rent ?? t.monthly_rent;
+    out.push({
+      date: start,
+      tenant: t,
+      kind: renewal ? "renewal" : "opening",
+      group: groupOf(t),
+      title: renewal ? (start > today ? T.rRenewal : T.rRenewed) : start > today ? T.rOpening : T.rJustOpened,
+      detail: [t.unit, T.schemes[t.scheme] ?? null, pct ? `${fmtPct(pct)} ${T.ofSales}` : null, min ? `${T.minRent} ${fmtRp(min)}${T.perMonth}` : null, t.scheme !== "revenue_sharing" && rent ? `${T.rentLabel} ${fmtRp(rent)}${T.perMonth}` : null, renewal && t.lease_end ? `${T.until} ${dateLabel(t.lease_end, lang)}` : null].filter(Boolean).join(" · "),
+    });
   }
 
   const grouped = new Map<string, LeaseTerm[]>();
@@ -67,17 +73,17 @@ export function buildReminders(
       if ((cur.end_date ?? "9999") < (prev.end_date ?? "9999")) continue; // nested override, handled below
       const t = byId.get(cur.tenant_id)!;
       if (cur.kind === "minimum" && cur.min_rent != null && prev.min_rent != null && cur.min_rent > prev.min_rent) {
-        out.push({ date: cur.start_date!, tenant: t, kind: "rent_up", title: T.rMinUp,
+        out.push({ date: cur.start_date!, tenant: t, group: groupOf(t), kind: "rent_up", title: T.rMinUp,
           detail: `${fmtRp(prev.min_rent)} → ${fmtRp(cur.min_rent)}${T.perMonth} (${chg(prev.min_rent, cur.min_rent)})${cur.label ? ` · ${cur.label}` : ""}` });
       }
       if (cur.kind === "rent" && cur.min_rent != null && prev.min_rent != null && Math.abs(cur.min_rent - prev.min_rent) >= 1000) {
         const up = cur.min_rent > prev.min_rent;
-        out.push({ date: cur.start_date!, tenant: t, kind: up ? "rent_up" : "rent_down", title: up ? T.rRentUp : T.rRentDown,
+        out.push({ date: cur.start_date!, tenant: t, group: groupOf(t), kind: up ? "rent_up" : "rent_down", title: up ? T.rRentUp : T.rRentDown,
           detail: `${T.schemes[t.scheme] ?? ""} · ${fmtRp(prev.min_rent)} → ${fmtRp(cur.min_rent)}${T.perMonth} (${chg(prev.min_rent, cur.min_rent)})${cur.label ? ` · ${cur.label}` : ""}` });
       }
       if (cur.kind === "percentage" && cur.rent_pct != null && prev.rent_pct != null && cur.rent_pct !== prev.rent_pct) {
         const up = cur.rent_pct > prev.rent_pct;
-        out.push({ date: cur.start_date!, tenant: t, kind: up ? "pct_up" : "pct_down", title: up ? T.rPctUp : T.rPctDown,
+        out.push({ date: cur.start_date!, tenant: t, group: groupOf(t), kind: up ? "pct_up" : "pct_down", title: up ? T.rPctUp : T.rPctDown,
           detail: `${fmtPct(prev.rent_pct)} → ${fmtPct(cur.rent_pct)} ${T.ofSales}${cur.label ? ` · ${cur.label}` : ""}` });
       }
     }
@@ -87,9 +93,9 @@ export function buildReminders(
       if (!base || cur.kind !== "percentage" || base.rent_pct == null || cur.rent_pct == null || base.rent_pct === cur.rent_pct) continue;
       const t = byId.get(cur.tenant_id)!;
       if (!active(cur.tenant_id)) continue;
-      if (inWindow(cur.start_date)) out.push({ date: cur.start_date!, tenant: t, kind: cur.rent_pct > base.rent_pct ? "pct_up" : "pct_down", title: cur.rent_pct > base.rent_pct ? T.rPctUp : T.rPctDown, detail: `${fmtPct(base.rent_pct)} → ${fmtPct(cur.rent_pct)} ${T.ofSales} ${T.until} ${dateLabel(cur.end_date, lang)}` });
+      if (inWindow(cur.start_date)) out.push({ date: cur.start_date!, tenant: t, group: groupOf(t), kind: cur.rent_pct > base.rent_pct ? "pct_up" : "pct_down", title: cur.rent_pct > base.rent_pct ? T.rPctUp : T.rPctDown, detail: `${fmtPct(base.rent_pct)} → ${fmtPct(cur.rent_pct)} ${T.ofSales} ${T.until} ${dateLabel(cur.end_date, lang)}` });
       const back = cur.end_date ? addDays(cur.end_date, 1) : null;
-      if (back && inWindow(back)) out.push({ date: back, tenant: t, kind: base.rent_pct > cur.rent_pct ? "pct_up" : "pct_down", title: base.rent_pct > cur.rent_pct ? T.rPctUp : T.rPctDown, detail: `${fmtPct(cur.rent_pct)} → ${T.backTo} ${fmtPct(base.rent_pct)} ${T.ofSales}` });
+      if (back && inWindow(back)) out.push({ date: back, tenant: t, group: groupOf(t), kind: base.rent_pct > cur.rent_pct ? "pct_up" : "pct_down", title: base.rent_pct > cur.rent_pct ? T.rPctUp : T.rPctDown, detail: `${fmtPct(cur.rent_pct)} → ${T.backTo} ${fmtPct(base.rent_pct)} ${T.ofSales}` });
     }
   }
 
@@ -97,7 +103,7 @@ export function buildReminders(
     if (!active(s.tenant_id) || !s.end_date) continue;
     const end = addDays(s.end_date, 1);
     if (inWindow(end) && s.type !== "reduced_percentage") {
-      out.push({ date: end, tenant: byId.get(s.tenant_id)!, kind: "relief_ends", title: T.rReliefEnds, detail: s.description });
+      out.push({ date: end, tenant: byId.get(s.tenant_id)!, group: groupOf(byId.get(s.tenant_id)!), kind: "relief_ends", title: T.rReliefEnds, detail: s.description });
     }
   }
 
