@@ -92,3 +92,10 @@ alter table public.lease_terms enable row level security;
 alter table public.special_terms enable row level security;
 create policy "read lease_terms" on public.lease_terms for select to anon, authenticated using (true);
 create policy "read special_terms" on public.special_terms for select to anon, authenticated using (true);
+
+-- Non revenue sharing tenants (occupancy database)
+alter table public.tenants add column scheme text not null default 'revenue_sharing' check (scheme in ('revenue_sharing','stepped','flat','flat_short')),
+  add column monthly_rent numeric,
+  add column monthly_sc numeric;
+alter table public.lease_terms drop constraint lease_terms_kind_check;
+alter table public.lease_terms add constraint lease_terms_kind_check check (kind in ('minimum','percentage','rent'));

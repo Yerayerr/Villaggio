@@ -21,6 +21,9 @@ export type Tenant = {
   lease_end: string | null;
   rent_terms: string | null;
   status: "active" | "ended";
+  scheme: "revenue_sharing" | "stepped" | "flat" | "flat_short";
+  monthly_rent: number | null;
+  monthly_sc: number | null;
 };
 
 export type TenantMonth = {
@@ -63,7 +66,13 @@ export async function getMonthlyKpis(): Promise<MonthlyKpi[]> {
 export async function getTenants(): Promise<Tenant[]> {
   const { data, error } = await supabase.from("tenants").select("*").order("name");
   if (error) throw new Error(error.message);
-  return (data ?? []).map((r: any) => ({ ...r, sqm: r.sqm == null ? null : Number(r.sqm) }));
+  return (data ?? []).map((r: any) => ({
+    ...r,
+    scheme: r.scheme ?? "revenue_sharing",
+    sqm: r.sqm == null ? null : Number(r.sqm),
+    monthly_rent: r.monthly_rent == null ? null : Number(r.monthly_rent),
+    monthly_sc: r.monthly_sc == null ? null : Number(r.monthly_sc),
+  }));
 }
 
 export async function getTenantMonths(from: string, to: string): Promise<TenantMonth[]> {
@@ -92,7 +101,7 @@ export async function getRecommendations(): Promise<Recommendation[]> {
 export type LeaseTerm = {
   id: number;
   tenant_id: number;
-  kind: "minimum" | "percentage";
+  kind: "minimum" | "percentage" | "rent";
   label: string | null;
   start_date: string | null;
   end_date: string | null;

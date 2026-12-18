@@ -46,3 +46,14 @@ npm run dev
 ```
 
 Environment variables (also set in Vercel): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+
+## Non revenue sharing tenants (occupancy database)
+
+Stepped, flat and short flat rental tenants come from the DATABASE sheet of the occupancy database.
+Decrypt the workbook locally, then run `python scripts/parse_occupancy.py occupancy.xlsx out.sql`
+and run `out.sql` in the Supabase SQL editor. It fills `tenants` (scheme, monthly_rent, monthly_sc)
+and the yearly rent schedule in `lease_terms` (kind = 'rent'), which drives the "Rent changes" list.
+
+## Language
+
+The EN / ID toggle in the top bar stores a `lang` cookie; all labels live in `lib/i18n.ts`.

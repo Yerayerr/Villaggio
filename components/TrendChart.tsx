@@ -2,34 +2,30 @@
 import { useMemo, useState } from "react";
 
 type Row = { month: string; sales: number; booked: number; owed: number; gap: number; tenants_trading: number; trading_sqm: number };
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const lbl = (iso: string) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(2, 4)}`;
-const fmt = (v: number, unit: string) => {
-  if (unit === "rp") return v >= 1e9 ? `Rp ${(v / 1e9).toFixed(1)} bn` : `Rp ${(v / 1e6).toFixed(0)} m`;
-  if (unit === "rpk") return `Rp ${(v / 1e3).toFixed(0)} k`;
-  if (unit === "pct") return `${(v * 100).toFixed(1)}%`;
-  return v.toFixed(0);
-};
+import { pct, rp, monthShort } from "@/lib/format";
+import type { Lang } from "@/lib/i18n";
 
-const METRICS = [
-  { key: "sales", label: "Tenant sales", unit: "rp", lines: [{ f: (r: Row) => r.sales, name: "Sales", color: "#1f6b45" }] },
-  { key: "rev", label: "Booked vs owed", unit: "rp", lines: [{ f: (r: Row) => r.owed, name: "Owed per lease", color: "#9fd3b5" }, { f: (r: Row) => r.booked, name: "Booked", color: "#1f6b45" }] },
-  { key: "gap", label: "Revenue gap", unit: "rp", lines: [{ f: (r: Row) => r.gap, name: "Owed − booked", color: "#c2410c" }] },
-  { key: "psqm", label: "Sales per sqm", unit: "rpk", lines: [{ f: (r: Row) => (r.trading_sqm ? r.sales / r.trading_sqm : 0), name: "Sales / sqm", color: "#1f6b45" }] },
-  { key: "yield", label: "Booked % of sales", unit: "pct", lines: [{ f: (r: Row) => (r.sales ? r.booked / r.sales : 0), name: "Booked / sales", color: "#1f6b45" }] },
-  { key: "tenants", label: "Trading tenants", unit: "n", lines: [{ f: (r: Row) => r.tenants_trading, name: "Tenants with sales", color: "#1f6b45" }] },
-];
+type Labels = Record<"tSales" | "tRev" | "tGap" | "tPsqm" | "tYield" | "lSales" | "lOwed" | "lBooked" | "lGap" | "lPsqm" | "lYield", string>;
 
-export default function TrendChart({ rows }: { rows: Row[] }) {
+export default function TrendChart({ rows, lang, t }: { rows: Row[]; lang: Lang; t: Labels }) {
+  const lbl = (iso: string) => `${monthShort(iso, lang)} ${iso.slice(2, 4)}`;
+  const fmt = (v: number, unit: string) => (unit === "pct" ? pct(v, 1, lang) : rp(v, lang));
+  const METRICS = [
+    { key: "sales", label: t.tSales, unit: "rp", lines: [{ f: (r: Row) => r.sales, name: t.lSales, color: "#1f6b45" }] },
+    { key: "rev", label: t.tRev, unit: "rp", lines: [{ f: (r: Row) => r.owed, name: t.lOwed, color: "#9fd3b5" }, { f: (r: Row) => r.booked, name: t.lBooked, color: "#1f6b45" }] },
+    { key: "gap", label: t.tGap, unit: "rp", lines: [{ f: (r: Row) => r.gap, name: t.lGap, color: "#c2410c" }] },
+    { key: "psqm", label: t.tPsqm, unit: "rp", lines: [{ f: (r: Row) => (r.trading_sqm ? r.sales / r.trading_sqm : 0), name: t.lPsqm, color: "#1f6b45" }] },
+    { key: "yield", label: t.tYield, unit: "pct", lines: [{ f: (r: Row) => (r.sales ? r.booked / r.sales : 0), name: t.lYield, color: "#1f6b45" }] },
+  ];
   const [metric, setMetric] = useState("sales");
   const [hover, setHover] = useState<number | null>(null);
   const m = METRICS.find((x) => x.key === metric)!;
-  const W = 900, H = 260, P = { l: 64, r: 16, t: 16, b: 28 };
+  const W = 900, H = 260, P = { l: 104, r: 16, t: 16, b: 28 };
   const { max, series } = useMemo(() => {
     const series = m.lines.map((l) => rows.map((r) => l.f(r)));
     const max = Math.max(1e-9, ...series.flat()) * 1.1;
     return { max, series };
-  }, [rows, m]);
+  }, [rows, metric, lang]);
   const x = (i: number) => P.l + (i * (W - P.l - P.r)) / Math.max(1, rows.length - 1);
   const y = (v: number) => H - P.b - (v / max) * (H - P.t - P.b);
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => t * max);

@@ -2,20 +2,17 @@ import Link from "next/link";
 import Shell from "@/components/Shell";
 import { Avatar, Pill } from "@/components/ui";
 import { getRecommendations, getSpecialTerms, getTenants } from "@/lib/data";
-import { dateLabel, rp, titleCase } from "@/lib/format";
+import { dateLabel, rp, rpFull, titleCase } from "@/lib/format";
+import { getLang } from "@/lib/lang";
 
 export const dynamic = "force-dynamic";
 
-const TYPES: Record<string, { label: string; tone: "green" | "orange" | "red" | "blue" | "grey" }> = {
-  rent_relief: { label: "Rent relief", tone: "orange" },
-  discount: { label: "Rent discount", tone: "red" },
-  service_charge: { label: "Service charge", tone: "blue" },
-  rent_free: { label: "Rent-free period", tone: "green" },
-  reduced_percentage: { label: "Reduced % share", tone: "orange" },
-  other: { label: "Other", tone: "grey" },
+const TONES: Record<string, "green" | "orange" | "red" | "blue" | "grey"> = {
+  rent_relief: "orange", discount: "red", service_charge: "blue", rent_free: "green", reduced_percentage: "orange", other: "grey",
 };
 
 export default async function Relief({ searchParams }: { searchParams: Promise<{ show?: string; type?: string }> }) {
+  const { lang, t } = await getLang();
   const sp = await searchParams;
   const show = sp.show ?? "current";
   const type = sp.type ?? "all";
@@ -36,7 +33,7 @@ export default async function Relief({ searchParams }: { searchParams: Promise<{
     .filter((r) => type === "all" || r.s.type === type)
     .sort(
       (a, b) =>
-        Object.keys(TYPES).indexOf(a.s.type) - Object.keys(TYPES).indexOf(b.s.type) ||
+        Object.keys(TONES).indexOf(a.s.type) - Object.keys(TONES).indexOf(b.s.type) ||
         (b.s.monthly_impact ?? 0) - (a.s.monthly_impact ?? 0),
     );
 
@@ -50,31 +47,31 @@ export default async function Relief({ searchParams }: { searchParams: Promise<{
     <Shell openActions={recs.filter((r) => r.status !== "done").length}>
       <div className="page-head">
         <div>
-          <h1>Relief &amp; special terms</h1>
-          <p className="muted">Rent relief, discounts, service charge cuts, rent-free periods and other special treatment, per tenant.</p>
+          <h1>{t.relief}</h1>
+          <p className="muted">{t.reliefSub}</p>
         </div>
       </div>
 
       <div className="summary">
         <div className="card stat featured">
-          <div className="stat-head"><span>Tenants on special terms now</span></div>
+          <div className="stat-head"><span>{t.onTermsNow}</span></div>
           <div className="stat-value">{tenantsOn}</div>
-          <div className="delta">of {tenants.filter((t) => t.status === "active").length} active tenants</div>
+          <div className="delta">{t.ofActive(tenants.filter((x) => x.status === "active").length)}</div>
         </div>
         <div className="card stat">
-          <div className="stat-head"><span>Revenue given up / month</span></div>
-          <div className="stat-value">{rp(monthly)}</div>
-          <div className="delta muted">Owed per lease minus booked, latest month</div>
+          <div className="stat-head"><span>{t.givenUp}</span></div>
+          <div className="stat-value" title={rpFull(monthly, lang)}>{rp(monthly, lang)}</div>
+          <div className="delta muted">{t.givenUpSub}</div>
         </div>
         <div className="card stat">
-          <div className="stat-head"><span>Rent relief &amp; discounts</span></div>
+          <div className="stat-head"><span>{t.reliefDiscounts}</span></div>
           <div className="stat-value">{current.filter((s) => s.type === "rent_relief" || s.type === "discount").length}</div>
-          <div className="delta muted">tenants paying below their lease</div>
+          <div className="delta muted">{t.reliefDiscountsSub}</div>
         </div>
         <div className="card stat">
-          <div className="stat-head"><span>Service charge cuts</span></div>
+          <div className="stat-head"><span>{t.scCuts}</span></div>
           <div className="stat-value">{current.filter((s) => s.type === "service_charge").length}</div>
-          <div className="delta muted">reduced or waived service charge</div>
+          <div className="delta muted">{t.scCutsSub}</div>
         </div>
       </div>
 
@@ -82,50 +79,47 @@ export default async function Relief({ searchParams }: { searchParams: Promise<{
         <div className="chips">
           {["current", "upcoming", "ended", "all"].map((s) => (
             <Link key={s} className={"chip" + (s === show ? " chip-on" : "")} href={link({ show: s })}>
-              {s === "current" ? "Current & upcoming" : titleCase(s)}
+              {t.show[s]}
             </Link>
           ))}
           <span className="chip-sep" />
-          <Link className={"chip" + (type === "all" ? " chip-on" : "")} href={link({ type: "all" })}>All types</Link>
-          {Object.entries(TYPES).map(([k, v]) => (
-            <Link key={k} className={"chip" + (k === type ? " chip-on" : "")} href={link({ type: k })}>{v.label}</Link>
+          <Link className={"chip" + (type === "all" ? " chip-on" : "")} href={link({ type: "all" })}>{t.allTypes}</Link>
+          {Object.keys(TONES).map((k) => (
+            <Link key={k} className={"chip" + (k === type ? " chip-on" : "")} href={link({ type: k })}>{t.types[k]}</Link>
           ))}
         </div>
         <div className="table-wrap">
           <table className="table">
             <thead>
-              <tr><th>Tenant</th><th>Type</th><th>What was given</th><th>From</th><th>Until</th><th className="r">Monthly impact</th><th>Status</th></tr>
+              <tr><th>{t.colTenant}</th><th>{t.colType}</th><th>{t.colWhat}</th><th>{t.colFrom}</th><th>{t.colUntil}</th><th className="r">{t.colImpact}</th><th>{t.colStatus}</th></tr>
             </thead>
             <tbody>
-              {rows.map(({ s, t, st }) => {
+              {rows.map(({ s, t: tn, st }) => {
                 const head = s.type !== lastType ? (lastType = s.type) : null;
                 return [
                   head ? (
-                    <tr key={"h" + s.type} className="type-head"><td colSpan={7}>{TYPES[s.type]?.label ?? s.type}</td></tr>
+                    <tr key={"h" + s.type} className="type-head"><td colSpan={7}>{t.types[s.type] ?? s.type}</td></tr>
                   ) : null,
                   <tr key={s.id}>
                     <td>
                       <div className="cell-name">
-                        <Avatar name={t.name} />
-                        <div><div className="list-title">{titleCase(t.name)}</div><div className="muted tiny">{t.unit ?? ""}</div></div>
+                        <Avatar name={tn.name} />
+                        <div><div className="list-title">{titleCase(tn.name)}</div><div className="muted tiny">{tn.unit ?? ""}</div></div>
                       </div>
                     </td>
-                    <td><Pill tone={TYPES[s.type]?.tone ?? "grey"}>{TYPES[s.type]?.label ?? s.type}</Pill></td>
+                    <td><Pill tone={TONES[s.type] ?? "grey"}>{t.types[s.type] ?? s.type}</Pill></td>
                     <td className="wrap">{s.description}{s.notes ? <div className="muted tiny">{s.notes}</div> : null}</td>
-                    <td>{dateLabel(s.start_date)}</td>
-                    <td>{s.end_date ? dateLabel(s.end_date) : <span className="muted">Open-ended</span>}</td>
-                    <td className="r">{s.monthly_impact ? <span className="down">{rp(s.monthly_impact)}</span> : <span className="muted">–</span>}</td>
-                    <td>{st === "current" ? <Pill tone="orange">Active</Pill> : st === "upcoming" ? <Pill tone="blue">Upcoming</Pill> : <Pill tone="grey">Ended</Pill>}</td>
+                    <td>{dateLabel(s.start_date, lang)}</td>
+                    <td>{s.end_date ? dateLabel(s.end_date, lang) : <span className="muted">{t.openEnded}</span>}</td>
+                    <td className="r">{s.monthly_impact ? <span className="down" title={rpFull(s.monthly_impact, lang)}>{rp(s.monthly_impact, lang)}</span> : <span className="muted">–</span>}</td>
+                    <td>{st === "current" ? <Pill tone="orange">{t.pActive}</Pill> : st === "upcoming" ? <Pill tone="blue">{t.pUpcoming}</Pill> : <Pill tone="grey">{t.pEnded}</Pill>}</td>
                   </tr>,
                 ];
               })}
             </tbody>
           </table>
         </div>
-        <p className="muted tiny">
-          {rows.length} entries. Entries from revenue data are months where booked revenue sits below what the lease asks for; the rest come
-          from the lease schedules in the revenue sharing workbook. Add or edit entries in the special_terms table in Supabase.
-        </p>
+        <p className="muted tiny">{t.reliefFoot(rows.length)}</p>
       </div>
     </Shell>
   );
