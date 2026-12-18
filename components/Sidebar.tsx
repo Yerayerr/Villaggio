@@ -1,9 +1,9 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { IconChart, IconCheck, IconDb, IconGrid, IconHelp, IconLogo, IconStore, IconCalendar, IconTag } from "./Icons";
+import { IconChart, IconCheck, IconDb, IconGrid, IconHelp, IconLogo, IconStore, IconCalendar, IconTag, IconUpload, IconDiff } from "./Icons";
 
-type Labels = Record<"dashboard" | "tenants" | "relief" | "rentChanges" | "trends" | "actions" | "menu" | "general" | "editData" | "help" | "liveTitle" | "liveSub" | "openTables" | "brandSub", string>;
+type Labels = Record<"dashboard" | "tenants" | "relief" | "rentChanges" | "trends" | "actions" | "menu" | "general" | "editData" | "help" | "liveTitle" | "liveSub" | "openTables" | "brandSub" | "changes" | "upload", string>;
 
 export default function Sidebar({ supabaseUrl, openActions, t }: { supabaseUrl: string; openActions?: number; t: Labels }) {
   const path = usePathname();
@@ -14,6 +14,7 @@ export default function Sidebar({ supabaseUrl, openActions, t }: { supabaseUrl: 
     { href: "/#rent-changes", label: t.rentChanges, icon: IconCalendar, key: "rent" },
     { href: "/#trends", label: t.trends, icon: IconChart, key: "trends" },
     { href: "/#actions", label: t.actions, icon: IconCheck, key: "actions" },
+    { href: "/changes", label: t.changes, icon: IconDiff, key: "changes" },
   ];
   return (
     <aside className="sidebar">
@@ -40,6 +41,7 @@ export default function Sidebar({ supabaseUrl, openActions, t }: { supabaseUrl: 
       </nav>
       <div className="nav-label">{t.general}</div>
       <nav>
+        <Link href="/upload" className={"nav-item" + (path === "/upload" ? " active" : "")}><IconUpload /><span>{t.upload}</span></Link>
         <a className="nav-item" href={supabaseUrl} target="_blank" rel="noreferrer"><IconDb /><span>{t.editData}</span></a>
         <a className="nav-item" href="https://github.com/Yerayerr/Villaggio#readme" target="_blank" rel="noreferrer"><IconHelp /><span>{t.help}</span></a>
       </nav>

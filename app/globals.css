@@ -222,3 +222,15 @@ kbd { font-size: 11px; background: var(--bg); border-radius: 6px; padding: 2px 6
 .date-chip.k-renewal { background: #e8f0fe; color: #1d4ed8; }
 .tag-renewal { color: #1d4ed8; font-weight: 600; }
 .movers { grid-template-columns: 1fr 1fr; }
+.week-banner { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: #e9f4ee; border: 1px solid #cfe5d8; color: #1f3d2c; border-radius: 16px; padding: 12px 18px; margin-bottom: 18px; font-size: 13.5px; text-decoration: none; }
+.week-banner:hover { background: #dff0e6; }
+.week-link { margin-left: auto; font-weight: 600; color: #1f6b45; }
+.upload-form { display: grid; gap: 16px; }
+.field { display: grid; gap: 6px; font-size: 13px; font-weight: 600; }
+.field input[type=file] { font: inherit; font-weight: 400; padding: 10px; border: 1px dashed #b9d3c3; border-radius: 12px; background: #f6faf7; }
+.upload-form .btn { justify-self: start; }
+.upload-result { padding: 10px 14px; border-radius: 12px; font-size: 13px; display: flex; gap: 10px; align-items: center; }
+.upload-result.ok { background: #e9f4ee; color: #1f6b45; }
+.upload-result.err { background: #fdecec; color: #b42318; }
+.change-list { max-height: 560px; overflow-y: auto; }
+.head-actions .chip { text-decoration: none; }

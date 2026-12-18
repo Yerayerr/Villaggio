@@ -57,3 +57,12 @@ and the yearly rent schedule in `lease_terms` (kind = 'rent'), which drives the 
 ## Language
 
 The EN / ID toggle in the top bar stores a `lang` cookie; all labels live in `lib/i18n.ts`.
+
+## Weekly upload
+
+The "Update data" tab (/upload) takes this week's occupancy and renewal databases plus the file password.
+The server reads them (lib/ingest.ts), and calls the Supabase function `ingest_snapshot`, which stores a
+snapshot (snapshots, snapshot_stores, snapshot_renewals) and refreshes tenants and stepped rents.
+The function only runs with the upload key in the Vercel env var `UPLOAD_TOKEN` (its sha256 sits in
+private.upload_keys). "What changed" (/changes) compares the latest upload with the one before.
+Local run: `XLSX_PASSWORD=... node scripts/build_snapshot.mjs occ.xlsx ren.xlsx names.txt out.json`.

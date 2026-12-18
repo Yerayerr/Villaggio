@@ -9,6 +9,7 @@ import { buildReminders, type Reminder } from "@/lib/reminders";
 import { isConfigured } from "@/lib/supabase";
 import { change, dateLabel, monthLabel, monthShort, pct, rp, rpFull, shiftMonth, titleCase } from "@/lib/format";
 import { getLang } from "@/lib/lang";
+import { diff, getSnapshotRenewals, getSnapshotStores, getSnapshots } from "@/lib/changes";
 
 export const dynamic = "force-dynamic";
 
@@ -66,6 +67,14 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const ytdGap = ytd.reduce((a, k) => a + k.gap, 0);
 
   const ml = (iso: string) => monthLabel(iso, true, lang);
+  // changes between the last two weekly uploads
+  const snaps = await getSnapshots().catch(() => []);
+  let weekly: { n: number; added: number; removed: number; renewed: number; date: string | null } | null = null;
+  if (snaps.length >= 2) {
+    const [ps, cs, pr, cr] = await Promise.all([getSnapshotStores(snaps[1].id), getSnapshotStores(snaps[0].id), getSnapshotRenewals(snaps[1].id), getSnapshotRenewals(snaps[0].id)]);
+    const ch = diff(ps, cs, pr, cr);
+    weekly = { n: ch.length, added: ch.filter((c) => c.kind === "added").length, removed: ch.filter((c) => c.kind === "removed").length, renewed: ch.filter((c) => c.kind === "renewed" || c.kind === "renewal_status").length, date: snaps[0].report_date };
+  }
   const monthOptions = [...kpis].reverse().map((k) => ({ value: k.month, label: ml(k.month) }));
   const openRecs = recs.filter((r) => r.status !== "done");
   const lyLabel = ml(shiftMonth(selected, -12));
@@ -85,6 +94,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <Link href="/tenants" className="btn btn-primary">{t.allTenants}</Link>
         </div>
       </div>
+
+      {weekly && (
+        <Link href="/changes" className="week-banner">
+          <b>{t.sinceLast}{weekly.date ? ` (${dateLabel(weekly.date, lang)})` : ""}:</b> {t.changesCount(weekly.n)} · +{weekly.added} {t.ch.added.toLowerCase()} · {weekly.removed} {t.ch.removed.toLowerCase()} · {weekly.renewed} {t.ch.renewed.toLowerCase()}
+          <span className="week-link">{t.seeAll} →</span>
+        </Link>
+      )}
 
       <div className="grid">
         <StatCard featured title={t.tenantSales} value={rp(cur.sales, lang)} full={rpFull(cur.sales, lang)} delta={ly ? change(cur.sales, ly.sales) : null} deltaLabel={lyLabel} href="/#trends" t={dt} />

@@ -21,3 +21,5 @@ export const IconLogo = ({ size = 34 }: P) => (
   </svg>
 );
 export const IconTag = ({ size }: P) => (<svg {...s(size)}><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z" /><circle cx="7.5" cy="7.5" r="1.5" /></svg>);
+export const IconUpload = ({ size }: P) => (<svg {...s(size)}><path d="M12 16V4M6 10l6-6 6 6M4 20h16" /></svg>);
+export const IconDiff = ({ size }: P) => (<svg {...s(size)}><path d="M7 4v10M3 9h8M13 19h8M17 3l-4 4 4 4M7 21l4-4-4-4" /></svg>);

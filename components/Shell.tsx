@@ -10,7 +10,7 @@ export default async function Shell({ children, openActions }: { children: React
   const { lang, t } = await getLang();
   return (
     <div className="frame">
-      <Sidebar supabaseUrl={supabaseUrl} openActions={openActions} t={{ dashboard: t.dashboard, tenants: t.tenants, relief: t.relief, rentChanges: t.rentChanges, trends: t.trends, actions: t.actions, menu: t.menu, general: t.general, editData: t.editData, help: t.help, liveTitle: t.liveTitle, liveSub: t.liveSub, openTables: t.openTables, brandSub: t.brandSub }} />
+      <Sidebar supabaseUrl={supabaseUrl} openActions={openActions} t={{ dashboard: t.dashboard, tenants: t.tenants, relief: t.relief, rentChanges: t.rentChanges, trends: t.trends, actions: t.actions, menu: t.menu, general: t.general, editData: t.editData, help: t.help, liveTitle: t.liveTitle, liveSub: t.liveSub, openTables: t.openTables, brandSub: t.brandSub, changes: t.changes, upload: t.upload }} />
       <div className="main">
         <header className="topbar">
           <form action="/tenants" className="search">
