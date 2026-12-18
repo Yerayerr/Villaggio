@@ -45,11 +45,6 @@ export default function Sidebar({ supabaseUrl, openActions, t }: { supabaseUrl: 
         <a className="nav-item" href={supabaseUrl} target="_blank" rel="noreferrer"><IconDb /><span>{t.editData}</span></a>
         <a className="nav-item" href="https://github.com/Yerayerr/Villaggio#readme" target="_blank" rel="noreferrer"><IconHelp /><span>{t.help}</span></a>
       </nav>
-      <div className="promo">
-        <div className="promo-title">{t.liveTitle}</div>
-        <div className="promo-sub">{t.liveSub}</div>
-        <a className="promo-btn" href={supabaseUrl} target="_blank" rel="noreferrer">{t.openTables}</a>
-      </div>
     </aside>
   );
 }
