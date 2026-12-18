@@ -186,3 +186,16 @@ kbd { font-size: 11px; background: var(--bg); border-radius: 6px; padding: 2px 6
   .movers { grid-template-columns: 1fr; }
 }
 .stat.featured .delta-badge.up { color: #fff; }
+
+.date-chip { width: 44px; flex-shrink: 0; border-radius: 12px; background: var(--g100); color: var(--g800); display: flex; flex-direction: column; align-items: center; padding: 5px 0; line-height: 1.1; }
+.date-chip b { font-size: 16px; }
+.date-chip span { font-size: 10.5px; text-transform: uppercase; }
+.date-chip.k-opening { background: #eaf0ff; color: #1d4ed8; }
+.date-chip.k-pct_down { background: #fff4e5; color: #b45309; }
+.date-chip.k-relief_ends { background: #f1f4f2; color: #5b6661; }
+.actions li.past { opacity: .6; }
+#rent-changes .actions { max-height: 420px; overflow-y: auto; padding-right: 4px; }
+.summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+.type-head td { background: #f6f9f7; font-weight: 600; font-size: 12.5px; color: var(--g800); }
+.wrap { white-space: normal !important; min-width: 260px; }
+@media (max-width: 1100px) { .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

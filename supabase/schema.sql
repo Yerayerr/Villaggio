@@ -61,3 +61,34 @@ create policy "read tenants" on public.tenants for select to anon, authenticated
 create policy "read tenant_monthly" on public.tenant_monthly for select to anon, authenticated using (true);
 create policy "read recommendations" on public.recommendations for select to anon, authenticated using (true);
 grant select on public.monthly_kpis, public.tenant_monthly_named to anon, authenticated;
+
+-- Rent schedules from the lease footers of each tenant sheet
+create table public.lease_terms (
+  id bigint generated always as identity primary key,
+  tenant_id bigint not null references public.tenants(id) on delete cascade,
+  kind text not null check (kind in ('minimum','percentage')),
+  label text,            -- e.g. "TH 3" (year 3)
+  start_date date,
+  end_date date,
+  min_rent numeric,      -- monthly minimum rent
+  rent_pct numeric,      -- share of sales, 0.05 = 5%
+  text text
+);
+
+-- Relief, discounts and other special treatment (editable)
+create table public.special_terms (
+  id bigint generated always as identity primary key,
+  tenant_id bigint not null references public.tenants(id) on delete cascade,
+  type text not null check (type in ('rent_relief','service_charge','rent_free','discount','reduced_percentage','other')),
+  description text not null,
+  start_date date,
+  end_date date,          -- null = open-ended
+  monthly_impact numeric, -- owed minus booked, latest month
+  source text not null default 'manual',
+  notes text,
+  created_at timestamptz not null default now()
+);
+alter table public.lease_terms enable row level security;
+alter table public.special_terms enable row level security;
+create policy "read lease_terms" on public.lease_terms for select to anon, authenticated using (true);
+create policy "read special_terms" on public.special_terms for select to anon, authenticated using (true);

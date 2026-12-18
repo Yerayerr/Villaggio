@@ -20,3 +20,4 @@ export const IconLogo = ({ size = 34 }: P) => (
     <path d="M12 15l8 13 8-13" stroke="#1f6b45" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
+export const IconTag = ({ size }: P) => (<svg {...s(size)}><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z" /><circle cx="7.5" cy="7.5" r="1.5" /></svg>);

@@ -4,7 +4,8 @@ import MonthPicker from "@/components/MonthPicker";
 import TrendChart from "@/components/TrendChart";
 import { Avatar, Pill, StatCard } from "@/components/ui";
 import { IconCalendar } from "@/components/Icons";
-import { getMonthlyKpis, getRecommendations, getTenantMonths, getTenants } from "@/lib/data";
+import { getLeaseTerms, getMonthlyKpis, getRecommendations, getSpecialTerms, getTenantMonths, getTenants } from "@/lib/data";
+import { buildReminders, type Reminder } from "@/lib/reminders";
 import { isConfigured } from "@/lib/supabase";
 import { change, dateLabel, monthLabel, pct, rp, shiftMonth, titleCase } from "@/lib/format";
 
@@ -15,7 +16,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     return <Shell><div className="card">Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to load data.</div></Shell>;
   }
   const sp = await searchParams;
-  const [kpisAll, tenants, recs] = await Promise.all([getMonthlyKpis(), getTenants(), getRecommendations()]);
+  const [kpisAll, tenants, recs, terms, special] = await Promise.all([getMonthlyKpis(), getTenants(), getRecommendations(), getLeaseTerms(), getSpecialTerms()]);
+  const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); // Jakarta date
+  const reminders = buildReminders(tenants, terms, special, today);
+  const nextReminder: Reminder | undefined = reminders.find((r) => r.date >= today) ?? reminders.at(-1);
   const kpis = kpisAll.filter((k) => k.sales > 0);
   const latest = kpis[kpis.length - 1]?.month;
   const wanted = sp.month ? `${sp.month}-01` : latest;
@@ -101,14 +105,14 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </div>
 
         <div className="card">
-          <div className="card-head"><h3>Reminders</h3></div>
-          {next ? (
+          <div className="card-head"><h3>Reminders</h3><span className="muted small">{reminders.filter((r) => r.date >= today).length} upcoming</span></div>
+          {nextReminder ? (
             <>
-              <div className="reminder-title">{sameDay.length > 1 ? `${sameDay.length} leases end together` : `${titleCase(next.name)} lease ends`}</div>
-              <div className="muted small">{dateLabel(next.lease_end)}{sameDay.length > 1 ? ` · ${Math.round(sameDay.reduce((a, t) => a + (t.sqm ?? 0), 0)).toLocaleString("en-US")} sqm` : next.unit ? ` · ${next.unit}` : ""}</div>
-              <Link href="/tenants?sort=lease" className="btn btn-primary btn-block"><IconCalendar size={16} /> Review renewals</Link>
+              <div className="reminder-title">{titleCase(nextReminder.tenant.name)}: {nextReminder.title.toLowerCase()}</div>
+              <div className="muted small">{dateLabel(nextReminder.date)} · {nextReminder.detail}</div>
+              <a href="#rent-changes" className="btn btn-primary btn-block"><IconCalendar size={16} /> All rent changes</a>
             </>
-          ) : <div className="muted">No upcoming lease ends recorded.</div>}
+          ) : <div className="muted">No rent changes or openings in the next 6 months.</div>}
         </div>
 
         <div className="card" id="leases">
@@ -168,6 +172,23 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <TrendChart rows={kpis.filter((k) => k.month <= selected)} />
         </div>
 
+        <div className="card span-2" id="rent-changes">
+          <div className="card-head"><h3>Rent changes &amp; openings</h3><span className="muted small">Last 45 days · next 6 months</span></div>
+          <ul className="actions">
+            {reminders.map((r, i) => (
+              <li key={i} className={r.date < today ? "past" : ""}>
+                <div className={"date-chip k-" + r.kind}><b>{dateLabel(r.date).split(",")[0].split(" ")[1]}</b><span>{dateLabel(r.date).split(" ")[0]}</span></div>
+                <div className="grow">
+                  <div className="list-title">{titleCase(r.tenant.name)} <span className="muted tiny">· {r.title}</span></div>
+                  <div className="muted tiny">{r.detail}</div>
+                </div>
+                {r.kind === "opening" ? <Pill tone="blue">Opening</Pill> : r.kind === "rent_up" || r.kind === "pct_up" ? <Pill tone="green">Increase</Pill> : r.kind === "pct_down" ? <Pill tone="orange">Decrease</Pill> : <Pill tone="grey">Relief ends</Pill>}
+              </li>
+            ))}
+            {reminders.length === 0 && <li className="muted">Nothing in this window.</li>}
+          </ul>
+        </div>
+
         <div className="card span-2">
           <div className="card-head"><h3>Movers vs last year</h3><span className="muted small">{monthLabel(selected, true)} vs {monthLabel(shiftMonth(selected, -12), true)}</span></div>
           <div className="movers">
@@ -182,7 +203,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           </div>
         </div>
 
-        <div className="card span-2" id="actions">
+        <div className="card span-4" id="actions">
           <div className="card-head"><h3>Analyst actions</h3><span className="muted small">{openRecs.length} open</span></div>
           <ul className="actions">
             {recs.map((r) => (

@@ -88,3 +88,43 @@ export async function getRecommendations(): Promise<Recommendation[]> {
   if (error) throw new Error(error.message);
   return data ?? [];
 }
+
+export type LeaseTerm = {
+  id: number;
+  tenant_id: number;
+  kind: "minimum" | "percentage";
+  label: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  min_rent: number | null;
+  rent_pct: number | null;
+  text: string | null;
+};
+
+export type SpecialTerm = {
+  id: number;
+  tenant_id: number;
+  type: "rent_relief" | "service_charge" | "rent_free" | "discount" | "reduced_percentage" | "other";
+  description: string;
+  start_date: string | null;
+  end_date: string | null;
+  monthly_impact: number | null;
+  source: string;
+  notes: string | null;
+};
+
+export async function getLeaseTerms(): Promise<LeaseTerm[]> {
+  const { data, error } = await supabase.from("lease_terms").select("*").order("start_date");
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((r: any) => ({
+    ...r,
+    min_rent: r.min_rent == null ? null : Number(r.min_rent),
+    rent_pct: r.rent_pct == null ? null : Number(r.rent_pct),
+  }));
+}
+
+export async function getSpecialTerms(): Promise<SpecialTerm[]> {
+  const { data, error } = await supabase.from("special_terms").select("*").order("start_date");
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((r: any) => ({ ...r, monthly_impact: r.monthly_impact == null ? null : Number(r.monthly_impact) }));
+}

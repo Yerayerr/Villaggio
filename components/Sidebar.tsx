@@ -1,12 +1,13 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { IconChart, IconCheck, IconDb, IconGrid, IconHelp, IconLogo, IconStore, IconCalendar } from "./Icons";
+import { IconChart, IconCheck, IconDb, IconGrid, IconHelp, IconLogo, IconStore, IconCalendar, IconTag } from "./Icons";
 
 const menu = [
   { href: "/", label: "Dashboard", icon: IconGrid },
   { href: "/tenants", label: "Tenants", icon: IconStore },
-  { href: "/#leases", label: "Lease expiries", icon: IconCalendar },
+  { href: "/relief", label: "Relief & special terms", icon: IconTag },
+  { href: "/#rent-changes", label: "Rent changes", icon: IconCalendar },
   { href: "/#trends", label: "Trends", icon: IconChart },
   { href: "/#actions", label: "Actions", icon: IconCheck },
 ];
