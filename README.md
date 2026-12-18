@@ -1,0 +1,48 @@
+# Villaggio Outlets · Leasing dashboard
+
+A live leasing and revenue sharing dashboard for Summarecon Villaggio Outlets.
+Next.js (App Router) on Vercel, data in Supabase. Every page load reads Supabase directly, so a change to the tables shows up on the next refresh.
+
+## What it shows
+
+- **Dashboard** (`/`, pick any month with `?month=YYYY-MM`): tenant sales, booked revenue, lease-owed revenue and trading tenants vs the same month last year; a 7-month sales bar chart; upcoming lease expiries; top tenants; revenue collection (booked ÷ owed); the revenue gap; historical trends since Oct 2023 (sales, booked vs owed, gap, sales/sqm, booked % of sales, trading tenants); tenant movers vs last year; and the analyst action list.
+- **Tenants** (`/tenants`): every tenant with 12-month sales, growth, sales per sqm, booked revenue, gap and lease end. Filter by status, search, and sort.
+
+## Data model (Supabase)
+
+See [`supabase/schema.sql`](supabase/schema.sql).
+
+| Table / view | What it holds |
+| --- | --- |
+| `tenants` | One row per tenant: unit, sqm, zone, category, lease dates, rent terms, `status` (`active` / `ended`) |
+| `tenant_monthly` | One row per tenant per month: `sales` (OMZET), `booked` (owner's revenue, finance), `owed` (owner's revenue per lease agreement) |
+| `recommendations` | Analyst actions shown on the dashboard: rank, title, detail, owner, due date, status (`open` / `in_progress` / `done`) |
+| `monthly_kpis` (view) | Monthly totals used by the KPI cards and charts |
+| `tenant_monthly_named` (view) | `tenant_monthly` joined to tenant name, category and sqm |
+
+Row level security is on; the anon key can only read.
+
+## Updating the data
+
+**Small changes** (a renewal, a new tenant, a new action, marking an action done): edit the rows in the Supabase Table Editor.
+
+**Monthly refresh from the revenue sharing workbook:**
+
+```bash
+pip install openpyxl msoffcrypto-tool
+# decrypt the workbook first (it is password protected), then:
+python scripts/parse_revenue_sharing.py decrypted.xlsx data/
+python scripts/build_seed_sql.py data/ > data/seed.sql
+```
+
+Paste `data/seed.sql` into the Supabase SQL editor and run it. It upserts, so re-running is safe. `data/` and `*.xlsx` are git-ignored so no figures end up in this repository.
+
+## Local development
+
+```bash
+cp .env.example .env.local   # fill in the Supabase URL and publishable key
+npm install
+npm run dev
+```
+
+Environment variables (also set in Vercel): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
