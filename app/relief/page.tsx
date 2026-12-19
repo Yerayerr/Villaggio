@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Shell from "@/components/Shell";
 import Actions from "@/components/Actions";
-import ReliefForm from "@/components/ReliefForm";
+import { AddReliefButton, EditReliefButton, ReliefProvider } from "@/components/ReliefForm";
 import { Avatar, Pill } from "@/components/ui";
 import { getLeaseTerms, getSpecialTerms, getTenants, getUnitHistory, getUnits } from "@/lib/data";
 import { dateLabel, monthLabel, rp, rpFull, titleCase } from "@/lib/format";
@@ -56,20 +56,20 @@ export default async function Relief({ searchParams }: { searchParams: Promise<{
   const reminders = buildReminders(tenants, terms, special, today, lang);
   const actions = buildActions({ lang, today, tenants, units, special, reminders, stays }).filter((a) => a.page === "relief");
   const opts = tenants
-    .filter((tn) => tn.status === "active")
-    .map((tn) => ({ id: tn.id, name: titleCase(tn.name), scheme: t.schemes[tn.scheme], terms: tn.rent_terms ?? "" }))
+    .map((tn) => ({ id: tn.id, name: titleCase(tn.name), scheme: t.schemes[tn.scheme], terms: tn.rent_terms ?? "", active: tn.status === "active" }))
     .sort((a, b) => a.name.localeCompare(b.name));
 
   let lastGroup = "";
   return (
     <Shell>
+      <ReliefProvider tenants={opts} today={today} l={{ add: x.addRelief, ...x.form, applies: x.applies, types: t.types }}>
       <div className="page-head">
         <div>
           <h1>{t.relief}</h1>
           <p className="muted">{x.reliefSub}</p>
         </div>
         <div className="head-actions">
-          <ReliefForm tenants={opts} today={today} l={{ add: x.addRelief, ...x.form, applies: x.applies, types: t.types }} />
+          <AddReliefButton />
         </div>
       </div>
 
@@ -107,14 +107,14 @@ export default async function Relief({ searchParams }: { searchParams: Promise<{
           <div className="table-wrap">
             <table className="table">
               <thead>
-                <tr><th>{t.colTenant}</th><th>{t.colType}</th><th>{x.colScheme}</th><th>{x.colRelief}</th><th>{t.colFrom}</th><th>{t.colUntil}</th><th className="r">{t.colImpact}</th><th>{t.colStatus}</th></tr>
+                <tr><th>{t.colTenant}</th><th>{t.colType}</th><th>{x.colScheme}</th><th>{x.colRelief}</th><th>{t.colFrom}</th><th>{t.colUntil}</th><th className="r">{t.colImpact}</th><th>{t.colStatus}</th><th></th></tr>
               </thead>
               <tbody>
                 {rows.map(({ s, tn, st }) => {
                   const head = s.applies_to !== lastGroup ? (lastGroup = s.applies_to) : null;
                   const v = amt(s);
                   return [
-                    head ? <tr key={"h" + head} className="type-head"><td colSpan={8}>{x.applies[head]}</td></tr> : null,
+                    head ? <tr key={"h" + head} className="type-head"><td colSpan={9}>{x.applies[head]}</td></tr> : null,
                     <tr key={s.id}>
                       <td><div className="cell-name"><Avatar name={tn.name} /><div><div className="list-title">{titleCase(tn.name)}</div><div className="muted tiny">{tn.unit ?? ""}</div></div></div></td>
                       <td><Pill tone={TONES[s.type] ?? "grey"}>{t.types[s.type] ?? s.type}</Pill></td>
@@ -124,10 +124,11 @@ export default async function Relief({ searchParams }: { searchParams: Promise<{
                       <td>{s.end_date ? dateLabel(s.end_date, lang) : <span className="muted">{t.openEnded}</span>}</td>
                       <td className="r">{v ? <span className="down" title={rpFull(v, lang)}>{rp(v, lang)}</span> : <span className="muted">–</span>}</td>
                       <td>{st === "current" ? <Pill tone="orange">{t.pActive}</Pill> : st === "upcoming" ? <Pill tone="blue">{t.pUpcoming}</Pill> : <Pill tone="grey">{t.pEnded}</Pill>}</td>
+                      <td className="r"><EditReliefButton term={{ id: s.id, tenant_id: s.tenant_id, applies_to: s.applies_to, type: s.type, scheme_details: s.scheme_details, description: s.description, monthly_impact: s.monthly_impact, start_date: s.start_date, end_date: s.end_date }} /></td>
                     </tr>,
                   ];
                 })}
-                {!rows.length && <tr><td colSpan={8} className="muted">{t.nothing}</td></tr>}
+                {!rows.length && <tr><td colSpan={9} className="muted">{t.nothing}</td></tr>}
               </tbody>
             </table>
           </div>
@@ -135,6 +136,7 @@ export default async function Relief({ searchParams }: { searchParams: Promise<{
         </div>
         <Actions title={x.recActions} sub={x.fromData} items={actions} />
       </div>
+      </ReliefProvider>
     </Shell>
   );
 }

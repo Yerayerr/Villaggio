@@ -62,6 +62,7 @@ const en = {
     amount: "Monthly amount (Rp)", amountHint: "What the tenant no longer pays each month. Leave empty if unknown.",
     from: "From", until: "Until", untilHint: "Leave empty if open-ended.",
     save: "Save", saving: "Saving…", saved: "Saved. The list is updated.", cancel: "Cancel",
+    editTitle: "Edit relief or special term", edit: "Edit", del: "Delete", delConfirm: "Yes, delete it", deleted: "Deleted. The list is updated.", ended: "lease ended",
   },
   // rent changes
   rcSub: "Openings, closings, rent increases and renewals coming up, from the occupancy, renewal and revenue sharing data.",
@@ -155,6 +156,7 @@ const id: Dict = {
     amount: "Nilai per bulan (Rp)", amountHint: "Yang tidak lagi dibayar tenant setiap bulan. Kosongkan jika belum tahu.",
     from: "Mulai", until: "Sampai", untilHint: "Kosongkan jika tanpa batas.",
     save: "Simpan", saving: "Menyimpan…", saved: "Tersimpan. Daftar sudah diperbarui.", cancel: "Batal",
+    editTitle: "Ubah keringanan atau ketentuan khusus", edit: "Ubah", del: "Hapus", delConfirm: "Ya, hapus", deleted: "Terhapus. Daftar sudah diperbarui.", ended: "sewa berakhir",
   },
   rcSub: "Pembukaan, penutupan, kenaikan sewa dan perpanjangan yang akan datang, dari data okupansi, renewal dan revenue sharing.",
   openings: "Pembukaan", closings: "Penutupan", increases: "Kenaikan sewa", renewals: "Perpanjangan & sewa berakhir",

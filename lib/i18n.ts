@@ -118,7 +118,7 @@ const en = {
   colType: "Type", colWhat: "What was given", colFrom: "From", colUntil: "Until", colImpact: "Monthly impact", colStatus: "Status",
   openEnded: "Open-ended",
   pActive: "Active", pUpcoming: "Upcoming", pEnded: "Ended",
-  reliefFoot: (n: number) => `${n} entries. Entries from revenue data are months where booked revenue sits below what the lease asks for; the rest come from the lease schedules in the revenue sharing workbook. Add a new relief document with the + button.`,
+  reliefFoot: (n: number) => `${n} entries. Entries from revenue data are months where booked revenue sits below what the lease asks for; the rest come from the lease schedules in the revenue sharing workbook. Add a new relief document with the + button, or change any entry with its Edit button.`,
   // trend chart
   tSales: "Tenant sales", tRev: "Booked vs owed", tGap: "Revenue gap", tPsqm: "Sales per sqm", tYield: "Booked % of sales",
   lSales: "Sales", lOwed: "Owed per lease", lBooked: "Booked", lGap: "Owed − booked", lPsqm: "Sales / sqm", lYield: "Booked / sales",
@@ -242,7 +242,7 @@ const id: Dict = {
   colType: "Jenis", colWhat: "Yang diberikan", colFrom: "Mulai", colUntil: "Sampai", colImpact: "Dampak bulanan", colStatus: "Status",
   openEnded: "Tanpa batas",
   pActive: "Aktif", pUpcoming: "Mendatang", pEnded: "Berakhir",
-  reliefFoot: (n) => `${n} entri. Entri dari data pendapatan adalah bulan saat pendapatan tercatat di bawah ketentuan LA; sisanya dari jadwal sewa di workbook revenue sharing. Tambah dokumen keringanan baru dengan tombol +.`,
+  reliefFoot: (n) => `${n} entri. Entri dari data pendapatan adalah bulan saat pendapatan tercatat di bawah ketentuan LA; sisanya dari jadwal sewa di workbook revenue sharing. Tambah dokumen keringanan baru dengan tombol +, atau ubah entri lewat tombol Ubah.`,
   tSales: "Omzet tenant", tRev: "Tercatat vs sesuai LA", tGap: "Selisih pendapatan", tPsqm: "Omzet per m²", tYield: "Tercatat % omzet",
   lSales: "Omzet", lOwed: "Sesuai LA", lBooked: "Tercatat", lGap: "LA − tercatat", lPsqm: "Omzet / m²", lYield: "Tercatat / omzet",
   setup: "Isi NEXT_PUBLIC_SUPABASE_URL dan NEXT_PUBLIC_SUPABASE_ANON_KEY untuk memuat data.",

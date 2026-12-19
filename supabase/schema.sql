@@ -114,3 +114,10 @@ alter table public.tenants add column contract_type text check (contract_type in
 -- recommendations: page (where a saved action shows)
 -- add_special_term(p_token, p_tenant_id, p_applies_to, p_type, p_scheme_details, p_description, p_monthly_impact, p_start, p_end):
 --   security definer, checks the upload key; called by /api/relief for the "+" form on the Relief page
+
+-- Dec 19 2026: edit / delete relief and special terms from the Relief page
+-- (migration edit_delete_special_terms). Both check the upload key like add_special_term;
+-- delete keeps a copy in private.special_terms_deleted so an entry can be restored.
+--   public.update_special_term(p_token, p_id, p_tenant_id, p_applies_to, p_type, p_scheme_details, p_description, p_monthly_impact, p_start, p_end)
+--   public.delete_special_term(p_token, p_id)
+--   special_terms.updated_at marks entries changed on the site.
