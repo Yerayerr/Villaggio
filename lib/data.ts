@@ -27,6 +27,13 @@ export type Tenant = {
   contract_type: "new" | "renewal" | null;
   contract_start: string | null;
   first_opened: string | null;
+  theme: string | null;
+  class_name: string | null;
+  segment: string | null;
+  unit_type: string | null;
+  area_type: string | null;
+  retail_group: string | null;
+  experience: boolean | null;
 };
 
 export type TenantMonth = {
@@ -48,6 +55,7 @@ export type Recommendation = {
   owner: string | null;
   due_date: string | null;
   status: "open" | "in_progress" | "done";
+  page: string;
 };
 
 const num = (v: unknown) => (v == null ? 0 : Number(v));
@@ -123,6 +131,8 @@ export type SpecialTerm = {
   monthly_impact: number | null;
   source: string;
   notes: string | null;
+  applies_to: "rent" | "service_charge" | "both";
+  scheme_details: string | null;
 };
 
 export async function getLeaseTerms(): Promise<LeaseTerm[]> {
@@ -139,4 +149,48 @@ export async function getSpecialTerms(): Promise<SpecialTerm[]> {
   const { data, error } = await supabase.from("special_terms").select("*").order("start_date");
   if (error) throw new Error(error.message);
   return (data ?? []).map((r: any) => ({ ...r, monthly_impact: r.monthly_impact == null ? null : Number(r.monthly_impact) }));
+}
+
+/** A lot in the mall right now (vacant lots included), from the occupancy database. */
+export type Unit = {
+  id: number;
+  unit: string;
+  zone_name: string | null;
+  sqm: number;
+  store: string;
+  tenant: string | null;
+  status: "occupied" | "vacant" | "upcoming";
+  scheme: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  monthly_rent: number | null;
+  monthly_sc: number | null;
+  theme: string | null;
+  class_name: string | null;
+  area_type: string | null;
+  retail_group: string | null;
+  experience: boolean | null;
+};
+
+/** One store's stay on one lot. */
+export type Stay = { unit: string; zone_name: string | null; sqm: number; store: string; theme: string | null; scheme: string | null; start_date: string; end_date: string | null };
+
+const n = (v: unknown) => (v == null ? null : Number(v));
+
+export async function getUnits(): Promise<Unit[]> {
+  const { data, error } = await supabase.from("units").select("*").order("id");
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((r: any) => ({ ...r, sqm: Number(r.sqm ?? 0), monthly_rent: n(r.monthly_rent), monthly_sc: n(r.monthly_sc) }));
+}
+
+export async function getUnitHistory(): Promise<Stay[]> {
+  const { data, error } = await supabase.from("unit_history").select("*").order("start_date");
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((r: any) => ({ ...r, sqm: Number(r.sqm ?? 0) }));
+}
+
+export async function getSnapshotUnits(snapshotId: number): Promise<{ unit: string; store: string; status: string; sqm: number }[]> {
+  const { data, error } = await supabase.from("snapshot_units").select("unit,store,status,sqm").eq("snapshot_id", snapshotId);
+  if (error) return [];
+  return (data ?? []).map((r: any) => ({ ...r, sqm: Number(r.sqm ?? 0) }));
 }

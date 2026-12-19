@@ -66,3 +66,13 @@ snapshot (snapshots, snapshot_stores, snapshot_renewals) and refreshes tenants a
 The function only runs with the upload key in the Vercel env var `UPLOAD_TOKEN` (its sha256 sits in
 private.upload_keys). "What changed" (/changes) compares the latest upload with the one before.
 Local run: `XLSX_PASSWORD=... node scripts/build_snapshot.mjs occ.xlsx ren.xlsx names.txt out.json`.
+
+## Pages (Dec 2026 layout)
+
+- **Dashboard**: NLA, operational occupancy, monthly rental and service charge of active tenants (totals and per m²), tenancy mix by scheme and by theme, big retail groups (MAP, Erajaya, Boga, Kanmo, Ismaya), event and lease expiry reminders, top performing tenants and recommended analyst actions. Figures come from the `units` table (the PRESENT rows of the occupancy database).
+- **Tenants**: filters for scheme, experience based, area type, theme and retail group, then a slice for active, ended or lease ending within a month. Search by name, unit or category.
+- **Relief & special terms**: this month's rent and service charge relief, counts of tenants on special terms, the list, and a "+" form that saves a new relief document through `/api/relief` (needs `UPLOAD_TOKEN`).
+- **Rent changes**: openings, closings, rent increases and renewals / leases ending.
+- **Trends**: sales and revenue history, occupancy over time (from `unit_history`), tenancy movement by quarter, the interactive layout and written insights.
+
+Recommended actions on each page are worked out from the data in `lib/insights.ts`.

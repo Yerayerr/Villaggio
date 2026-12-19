@@ -25,7 +25,37 @@ export type StoreState = {
   category: string;
   zone: string;
   rent_terms: string;
+} & Attrs;
+
+/** Descriptive fields of a store, as written in the occupancy database. */
+export type Attrs = {
+  theme: string | null;       // FOOD & BEVERAGE, FASHION & LIFESTYLE, ...
+  class_name: string | null;  // SHOES & BAGS, COFFEE, TEA & MILK, ...
+  segment: string | null;
+  unit_type: string | null;   // UNIT, ISLAND, ATM
+  area_type: string | null;   // SPECIALTY STORE (>100-300), LARGE STORE, ...
+  retail_group: string | null; // MAP, Erajaya, Boga, Kanmo, Ismaya, or the group as written
+  company: string | null;
+  experience: boolean | null; // CUSTOMER EXPERIENCE
 };
+
+/** One row per lot in the mall right now, vacant lots included (drives the layout). */
+export type UnitRow = {
+  unit: string;
+  zone_name: string | null;
+  sqm: number;
+  store: string;
+  tenant: string | null;
+  status: "occupied" | "vacant" | "upcoming";
+  scheme: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  monthly_rent: number | null;
+  monthly_sc: number | null;
+} & Attrs;
+
+/** One row per store per lot: who traded where, and when. */
+export type HistoryRow = { unit: string; zone_name: string | null; sqm: number; store: string; theme: string | null; scheme: string | null; start_date: string; end_date: string | null };
 
 export type RentTerm = { tenant: string; label: string | null; start_date: string; end_date: string; min_rent: number; text: string };
 
@@ -49,6 +79,9 @@ export type Payload = {
   stores: StoreState[];
   rents: RentTerm[];
   renewals: RenewalRow[];
+  units: UnitRow[];
+  history: HistoryRow[];
+  attrs: ({ tenant: string } & Attrs)[];
 };
 
 const SCHEMES: Record<string, Scheme> = {
@@ -59,7 +92,14 @@ const SCHEMES: Record<string, Scheme> = {
   "MULTI RENTAL": "flat",
 };
 // 1-based columns of the DATABASE sheet (header on row 9)
-const C = { timeline: 9, store: 11, year: 13, start: 19, end: 20, unit: 28, sqm: 29, cls: 30, theme: 31, scheme: 34, sc: 42, br: 43, mr: 44 };
+const C = { timeline: 9, store: 11, year: 13, start: 19, end: 20, zone: 27, unit: 28, sqm: 29, cls: 30, theme: 31, segment: 32, unitType: 33, scheme: 34, areaType: 35, group: 37, company: 38, eb: 39, sc: 42, br: 43, mr: 44 };
+const GROUPS: [RegExp, string][] = [[/\bMAP\b/, "MAP"], [/ERAJAYA|\bPT ERA\b/, "Erajaya"], [/BOGA/, "Boga"], [/KANMO/, "Kanmo"], [/ISMAYA/, "Ismaya"]];
+const clean = (v: string | null) => (!v || /^VACANT$/i.test(v) ? null : v.replace(/\s+/g, " ").trim());
+export function retailGroup(group: string | null, company: string | null): string | null {
+  const s = `${group ?? ""} ${company ?? ""}`.toUpperCase();
+  for (const [re, name] of GROUPS) if (re.test(s)) return name;
+  return clean(group);
+}
 const ALIASES: Record<string, string> = { "MARKS & SPENCER": "M&S", "GUESS ACCESSORIES": "GUESS ACC", "HOOPS INDONESIA": "HOOPS I", "JACK NICKLAUS & JOBB": "JACK NICKLAUS & JOBBS" };
 
 const val = (c: Cell): unknown => {
@@ -85,6 +125,20 @@ const day = (c: Cell) => {
   const v = val(c);
   return v instanceof Date && !isNaN(+v) ? v.toISOString().slice(0, 10) : null;
 };
+
+function attrsOf(r: Row): Attrs {
+  const eb = clean(str(r[C.eb]));
+  return {
+    theme: clean(str(r[C.theme])),
+    class_name: clean(str(r[C.cls])),
+    segment: clean(str(r[C.segment])),
+    unit_type: clean(str(r[C.unitType])),
+    area_type: clean(str(r[C.areaType])),
+    retail_group: retailGroup(clean(str(r[C.group])), clean(str(r[C.company]))),
+    company: clean(str(r[C.company])),
+    experience: eb ? !/NON/i.test(eb) : null,
+  };
+}
 
 function category(cls: string, theme: string): string {
   cls = cls.toUpperCase();
@@ -136,7 +190,7 @@ export function readOccupancy(wb: ExcelJS.Workbook, tenantNames: string[]) {
 
   // occupancy of the mall right now (PRESENT rows, including vacant units)
   const present = rows.filter((r) => str(r[C.timeline]) === "PRESENT");
-  const vacant = present.filter((r) => str(r[C.scheme]) === "VACANT" || /^VACANT/i.test(str(r[C.store]) ?? ""));
+  const vacant = present.filter((r) => str(r[C.scheme]) === "VACANT" || /^VACANT/i.test(str(r[C.store]) ?? "") || /^[A-Z]{1,3} - \d/.test(str(r[C.store]) ?? ""));
   const sumSqm = (rs: Row[]) => rs.reduce((a, r) => a + (num(r[C.sqm]) ?? 0), 0);
 
   const byStore = new Map<string, Row[]>();
@@ -151,10 +205,14 @@ export function readOccupancy(wb: ExcelJS.Workbook, tenantNames: string[]) {
   const names = [...tenantNames];
   const stores: StoreState[] = [];
   const rents: RentTerm[] = [];
+  const attrs: ({ tenant: string } & Attrs)[] = [];
   for (const [store, list] of [...byStore.entries()].sort()) {
     list.sort((a, b) => day(a[C.start])!.localeCompare(day(b[C.start])!));
     const live = list.filter((r) => ["PRESENT", "FUTURE"].includes(str(r[C.timeline]) ?? ""));
     const end = list.map((r) => day(r[C.end]) ?? "").sort().at(-1)!;
+    const last = [...list].reverse()[0];
+    const tenantName = matchTenant(store, names);
+    if (tenantName) attrs.push({ tenant: tenantName, ...attrsOf(live[0] ?? last) });
     if (!live.length && end < "2026-01-01") continue;
 
     // contracts: a lease year labelled TH 1 (or unnumbered) after an earlier row starts a new contract
@@ -187,6 +245,7 @@ export function readOccupancy(wb: ExcelJS.Workbook, tenantNames: string[]) {
       category: category(str(cur[C.cls]) ?? "", str(cur[C.theme]) ?? ""),
       zone: zone(unit),
       rent_terms: `${titleCase(str(cur[C.scheme])!)}${br ? `, Rp ${Math.round(br).toLocaleString("en-US")}/sqm/month` : ""}`,
+      ...attrsOf(cur),
     });
     if (scheme !== "revenue_sharing") {
       const seen = new Set<string>();
@@ -199,10 +258,51 @@ export function readOccupancy(wb: ExcelJS.Workbook, tenantNames: string[]) {
       }
     }
   }
+  // lots right now; a store name starting with VACANT is an empty lot ("VACANT TO BE ..." = deal signed)
+  const units: UnitRow[] = present.map((r) => {
+    const store = str(r[C.store])!.toUpperCase();
+    const vac = /^VACANT/.test(store) || str(r[C.scheme]) === "VACANT" || store === (str(r[C.unit]) ?? "").toUpperCase() || /^[A-Z]{1,3} - \d/.test(store);
+    const a = attrsOf(r);
+    return {
+      unit: str(r[C.unit]) ?? store,
+      zone_name: str(r[C.zone]),
+      sqm: num(r[C.sqm]) ?? 0,
+      store,
+      tenant: vac ? null : matchTenant(store, names) ?? store,
+      status: vac ? (/TO BE/.test(store) ? "upcoming" : "vacant") : "occupied",
+      scheme: vac ? null : SCHEMES[str(r[C.scheme]) ?? ""] ?? null,
+      start_date: day(r[C.start]),
+      end_date: day(r[C.end]),
+      monthly_rent: vac ? null : num(r[C.mr]),
+      monthly_sc: vac ? null : num(r[C.sc]),
+      ...(vac ? { ...a, theme: null, class_name: null, segment: null, retail_group: null, company: null, experience: null } : a),
+    };
+  });
+
+  // tenancy history per lot: consecutive lease years of the same store on the same lot become one stay
+  const stays = new Map<string, HistoryRow>();
+  for (const r of rows) {
+    const store = str(r[C.store])!.toUpperCase();
+    const start = day(r[C.start]);
+    if (!start || /^VACANT/.test(store) || !SCHEMES[str(r[C.scheme]) ?? ""]) continue;
+    const unit = str(r[C.unit]) ?? "";
+    const k = `${store}|${unit}`;
+    const end = day(r[C.end]);
+    const h = stays.get(k);
+    if (!h) stays.set(k, { unit, zone_name: str(r[C.zone]), sqm: num(r[C.sqm]) ?? 0, store, theme: clean(str(r[C.theme])), scheme: SCHEMES[str(r[C.scheme])!], start_date: start, end_date: end });
+    else {
+      if (start < h.start_date) h.start_date = start;
+      if (end && (!h.end_date || end > h.end_date)) h.end_date = end;
+    }
+  }
+
   return {
     report_date,
     stores,
     rents,
+    units,
+    history: [...stays.values()].sort((a, b) => a.start_date.localeCompare(b.start_date)),
+    attrs,
     occupancy: { total_sqm: sumSqm(present), occupied_sqm: sumSqm(present) - sumSqm(vacant), vacant_units: vacant.length, occupied_units: present.length - vacant.length },
   };
 }
@@ -252,5 +352,8 @@ export async function buildPayload(occFile: Buffer, renFile: Buffer, password: s
     stores: occ.stores,
     rents: occ.rents,
     renewals,
+    units: occ.units,
+    history: occ.history,
+    attrs: occ.attrs,
   };
 }

@@ -104,3 +104,13 @@ alter table public.lease_terms add constraint lease_terms_kind_check check (kind
 alter table public.tenants add column contract_type text check (contract_type in ('new','renewal')),
   add column contract_start date,
   add column first_opened date;
+
+-- Dec 19 2026: layout, tenant attributes and relief documents (migration layout_attrs_relief_form)
+-- tenants: theme, class_name, segment, unit_type, area_type, retail_group, company, experience
+-- units: one row per lot right now (vacant lots included), replaced by every weekly upload
+-- unit_history: one row per store per lot (who traded where, when), replaced by every weekly upload
+-- snapshot_units: lots per weekly upload, to show layout changes between uploads
+-- special_terms: applies_to ('rent' | 'service_charge' | 'both'), scheme_details
+-- recommendations: page (where a saved action shows)
+-- add_special_term(p_token, p_tenant_id, p_applies_to, p_type, p_scheme_details, p_description, p_monthly_impact, p_start, p_end):
+--   security definer, checks the upload key; called by /api/relief for the "+" form on the Relief page

@@ -66,5 +66,12 @@ export function titleCase(s: string): string {
     .replace(/(^|[\s(&/-])([a-z])/g, (_, p, c) => p + c.toUpperCase())
     .replace(/\bM&s\b/, "M&S")
     .replace(/\bAtm\b/, "ATM")
-    .replace(/\bBca\b/, "BCA");
+    .replace(/\bBca\b/, "BCA")
+    .replace(/\b(Pt|Cv|Bpi|Mm)\b\.?/g, (w) => w.toUpperCase());
+}
+
+/** Retail group as shown: the big groups keep their own spelling, others are title-cased. */
+export function groupLabel(g: string | null | undefined): string {
+  if (!g) return "";
+  return g === g.toUpperCase() && g.length > 3 ? titleCase(g) : g;
 }
