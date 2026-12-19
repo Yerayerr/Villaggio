@@ -9,15 +9,12 @@ import { getLang } from "@/lib/lang";
 import { buildActions } from "@/lib/insights";
 import { buildReminders } from "@/lib/reminders";
 import { addDays, jakartaToday, leasingKpis, occupancyHistory, zoneOf } from "@/lib/leasing";
+import { COMING_SOON, flyerOf, flyerStatus, slotIds } from "@/lib/floorplan";
 
 export const dynamic = "force-dynamic";
 
-/** lot codes in a unit label: "F - 073 & 075" -> F073, F075 */
-const lotsOf = (unit: string) => {
-  const p = (unit.match(/^[A-Z]+/i)?.[0] ?? "").toUpperCase();
-  return [...unit.matchAll(/(\d+)\s*([A-Z]?)\b/gi)].map((m) => `${p}${m[1].padStart(3, "0")}${m[2].toUpperCase()}`);
-};
-const overlaps = (a: string, b: string) => { const A = lotsOf(a).map((x) => x.replace(/[A-Z]$/, "")); return lotsOf(b).some((x) => A.includes(x.replace(/[A-Z]$/, ""))); };
+/** two unit labels share a lot ("I - 101, 102, 103" and "I - 101") */
+const overlaps = (a: string, b: string) => { const A = new Set(slotIds(a)); return slotIds(b).some((x) => A.has(x)); };
 
 function OccChart({ rows, lang }: { rows: { month: string; occ: number }[]; lang: "en" | "id" }) {
   const W = 560, H = 300, P = { l: 44, r: 10, t: 14, b: 30 };
@@ -106,11 +103,28 @@ export default async function Trends() {
   }).filter((z) => z.vac > 0 && z.tot > 100).sort((a, b) => b.vac / b.tot - a.vac / a.tot);
 
   const list = (a: string[]) => a.map(titleCase).join(", ");
+
+  // compare this week's lots with the printed flyer
+  const byUnit = new Map<string, { unit: string; store: string; status: string; sqm: number }>();
+  for (const u of units) {
+    const p = byUnit.get(u.unit);
+    byUnit.set(u.unit, p ? { ...p, sqm: p.sqm + u.sqm, status: p.status === "occupied" ? p.status : u.status } : { unit: u.unit, store: u.store, status: u.status, sqm: u.sqm });
+  }
+  const vsFlyer = [...byUnit.values()].map((u) => { const fl = flyerOf(u.unit); return { ...u, st: flyerStatus(u.store, u.status, fl), was: fl.filter((f) => f !== COMING_SOON) }; });
+  const fClosed = vsFlyer.filter((u) => u.st === "closed"), fNew = vsFlyer.filter((u) => u.st === "new"), fStill = vsFlyer.filter((u) => u.st === "vacant");
+  const sumSqm = (a: { sqm: number }[]) => sqm(a.reduce((t, u) => t + u.sqm, 0));
+  const andList = (a: string[], and: string) => (a.length > 1 ? `${a.slice(0, -1).join("; ")} ${and} ${a.at(-1)}` : a[0] ?? "");
+  const flyerParts = [
+    ...(fClosed.length ? [L(`${andList(fClosed.map((u) => `${u.was.join("/")} (${u.unit})`), "and")} ${fClosed.length === 1 ? "has" : "have"} closed since, ${sumSqm(fClosed)} m² in all.`, `${andList(fClosed.map((u) => `${u.was.join("/")} (${u.unit})`), "dan")} sudah tutup, total ${sumSqm(fClosed)} m².`)] : []),
+    ...fNew.map((u) => L(`${titleCase(u.store)} took ${u.unit}, which the flyer shows as ${u.was.length ? u.was.join("/") : "coming soon"}.`, `${titleCase(u.store)} mengisi ${u.unit}, yang di flyer tertulis ${u.was.length ? u.was.join("/") : "coming soon"}.`)),
+    ...(fStill.length ? [L(`${fStill.length} lots the flyer marks as coming soon are still empty (${sumSqm(fStill)} m²: ${fStill.map((u) => u.unit).join("; ")}).`, `${fStill.length} unit yang di flyer tertulis coming soon masih kosong (${sumSqm(fStill)} m²: ${fStill.map((u) => u.unit).join("; ")}).`)] : []),
+  ];
   const insights: string[] = [
     occYearAgo != null
       ? L(`Operational occupancy is ${pct(k.occupancy, 1, lang)}, ${k.occupancy >= occYearAgo ? "up" : "down"} from ${pct(occYearAgo, 1, lang)} a year ago. ${sqm(k.vacantSqm)} m² sits empty across ${k.vacantLots} lots.`, `Okupansi operasional ${pct(k.occupancy, 1, lang)}, ${k.occupancy >= occYearAgo ? "naik" : "turun"} dari ${pct(occYearAgo, 1, lang)} setahun lalu. ${sqm(k.vacantSqm)} m² kosong di ${k.vacantLots} unit.`)
       : L(`Operational occupancy is ${pct(k.occupancy, 1, lang)}.`, `Okupansi operasional ${pct(k.occupancy, 1, lang)}.`),
     L(`In the last 12 months ${opened.length} stores opened (${list(opened.map((s) => s.store))}) and ${closed.length} closed (${list(closed.map((s) => s.store))}).`, `Dalam 12 bulan terakhir ${opened.length} toko buka (${list(opened.map((s) => s.store))}) dan ${closed.length} tutup (${list(closed.map((s) => s.store))}).`),
+    ...(flyerParts.length ? [L("Against the printed flyer: ", "Dibanding flyer: ") + flyerParts.join(" ")] : []),
     ...(coming.length ? [L(`Signed and opening: ${coming.map((s) => `${titleCase(s.store)} on ${s.unit} (${dateLabel(s.start_date, lang)})`).join(", ")}.`, `Sudah deal dan akan buka: ${coming.map((s) => `${titleCase(s.store)} di ${s.unit} (${dateLabel(s.start_date, lang)})`).join(", ")}.`)] : []),
     ...(zoneVac.length ? [L(`Vacancy is highest in ${x.zones[zoneVac[0].z] ?? titleCase(zoneVac[0].z)} at ${pct(zoneVac[0].vac / zoneVac[0].tot, 0, lang)} of its area (${zoneVac[0].lots.join(", ")}).`, `Kekosongan tertinggi di ${x.zones[zoneVac[0].z] ?? titleCase(zoneVac[0].z)}, ${pct(zoneVac[0].vac / zoneVac[0].tot, 0, lang)} dari luasnya (${zoneVac[0].lots.join(", ")}).`)] : []),
     L(`Food & beverage holds ${pct(fbNow, 1, lang)} of trading area, against ${pct(fbThen, 1, lang)} a year ago.`, `Makanan & minuman menempati ${pct(fbNow, 1, lang)} area beroperasi, dibanding ${pct(fbThen, 1, lang)} setahun lalu.`),
@@ -170,7 +184,7 @@ export default async function Trends() {
 
         <div className="card span-4" id="layout">
           <div className="card-head"><h3>{x.layout}</h3><span className="muted small">{x.layoutSub}</span></div>
-          <MallLayout lots={lots} today={today} lang={lang} l={{ colorBy: x.colorBy, by: x.by, vacant: x.vacant, upcoming: x.upcoming, other: x.other, ends6: x.ends6, ends12: x.ends12, later: x.later, lotHistory: x.lotHistory, zones: x.zones, themes: x.themes, schemes: t.schemes, changedSince: x.changedSince, rent: t.colRent, sc: L("Service charge", "Service charge"), lease: L("Lease", "Sewa"), sqm: "m²" }} />
+          <MallLayout lots={lots} today={today} lang={lang} l={{ colorBy: x.colorBy, by: x.by, vacant: x.vacant, upcoming: x.upcoming, other: x.other, ends6: x.ends6, ends12: x.ends12, later: x.later, lotHistory: x.lotHistory, zones: x.zones, themes: x.themes, schemes: t.schemes, changedSince: x.changedSince, rent: t.colRent, sc: L("Service charge", "Service charge"), lease: L("Lease", "Sewa"), sqm: "m²", flyer: x.flyerSt, onFlyer: x.onFlyer, notOnMap: x.notOnMap, zoom: x.zoom, places: x.places }} />
           <p className="muted tiny">{x.flyerNote}</p>
         </div>
 
