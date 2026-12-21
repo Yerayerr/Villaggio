@@ -1,7 +1,7 @@
 import Shell from "@/components/Shell";
 import Actions from "@/components/Actions";
 import { Pill } from "@/components/ui";
-import { getLeaseTerms, getSpecialTerms, getTenants, getUnitHistory, getUnits } from "@/lib/data";
+import { getLeaseTerms, getRenewalLog, getSpecialTerms, getTenants, getUnitHistory, getUnits, type RenewalLog } from "@/lib/data";
 import { getSnapshotRenewals, getSnapshots, type RenewalRow } from "@/lib/changes";
 import { dateLabel, monthShort, titleCase } from "@/lib/format";
 import { getLang } from "@/lib/lang";
@@ -16,7 +16,7 @@ type Ev = { date: string; name: string; title: string; detail: string; pill: str
 export default async function RentChanges() {
   const { lang, t, x } = await getLang();
   const today = jakartaToday();
-  const [tenants, terms, special, units, stays, snaps] = await Promise.all([getTenants(), getLeaseTerms(), getSpecialTerms(), getUnits(), getUnitHistory(), getSnapshots().catch(() => [])]);
+  const [tenants, terms, special, units, stays, snaps, log] = await Promise.all([getTenants(), getLeaseTerms(), getSpecialTerms(), getUnits(), getUnitHistory(), getSnapshots().catch(() => []), getRenewalLog()]);
   const reminders = buildReminders(tenants, terms, special, today, lang, 60, 183);
   const renewalsDb: RenewalRow[] = snaps.length ? await getSnapshotRenewals(snaps[0].id).catch(() => []) : [];
   const statusOf = (name: string, unit: string | null) => {
@@ -61,6 +61,36 @@ export default async function RentChanges() {
   ];
   const actions = buildActions({ lang, today, tenants, units, special, reminders, stays }).filter((a) => a.page === "rent");
 
+  // renewals and terminations confirmed after the lease end date (renewal database, RENEWAL sheet)
+  const L = (en: string, id: string) => (lang === "id" ? id : en);
+  const days = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
+  const seen = new Set<string>();
+  type Late = { r: RenewalLog; conf: string | null; outcome: "renewed" | "terminated" | "open"; flag: "late" | "same" | "future" | "missing" | "holdover"; d: number | null };
+  const late: Late[] = [];
+  for (const r of log) {
+    if (!r.end_now) continue;
+    const key = [r.store, r.unit, r.end_now, r.status, r.deal_date, r.termination_date].join("|");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const outcome = /TERMINAT/i.test(r.status ?? "") ? "terminated" : /DONE/i.test(r.status ?? "") || r.deal_date ? "renewed" : "open";
+    const conf = outcome === "terminated" ? r.termination_date ?? r.deal_date : r.deal_date ?? r.termination_date;
+    if (conf && conf > today) late.push({ r, conf, outcome, flag: "future", d: null });
+    else if (conf && conf > r.end_now) late.push({ r, conf, outcome, flag: "late", d: days(r.end_now, conf) });
+    else if (conf && conf === r.end_now) late.push({ r, conf, outcome, flag: "same", d: 0 });
+    else if (!conf && r.end_now < today && outcome === "terminated") late.push({ r, conf, outcome, flag: "missing", d: null });
+    else if (!conf && r.end_now < today && outcome === "open") late.push({ r, conf, outcome, flag: "holdover", d: days(r.end_now, today) });
+  }
+  const order = { late: 0, holdover: 1, same: 2, missing: 3, future: 4 };
+  late.sort((a, b) => order[a.flag] - order[b.flag] || (b.r.end_now ?? "").localeCompare(a.r.end_now ?? ""));
+  const flagPill = (f: Late["flag"]) => ({
+    late: <Pill tone="red">{L("After lease end", "Setelah sewa berakhir")}</Pill>,
+    holdover: <Pill tone="red">{L("Nothing confirmed yet", "Belum ada konfirmasi")}</Pill>,
+    same: <Pill tone="orange">{L("On the end date", "Tepat di hari berakhir")}</Pill>,
+    missing: <Pill tone="grey">{L("No letter date", "Tanpa tanggal surat")}</Pill>,
+    future: <Pill tone="grey">{L("Date to check", "Tanggal perlu dicek")}</Pill>,
+  })[f];
+  const lateKpi = [...new Set(log.filter((r) => r.ontime_final && /LATE/i.test(r.ontime_final) && (r.deal_date ?? "") <= (r.end_now ?? "") && r.deal_date && r.deal_date >= addDays(today, -365)).map((r) => r.store))];
+
   return (
     <Shell>
       <div className="page-head">
@@ -97,6 +127,34 @@ export default async function RentChanges() {
             </ul>
           </div>
         ))}
+
+        <div className="card span-4" id="late">
+          <div className="card-head">
+            <div><h3>{L("Renewed or terminated after the lease end date", "Perpanjangan atau pengakhiran setelah tanggal akhir sewa")}</h3><div className="muted tiny">{L("From the renewal database: when the done deal or termination letter was distributed, against the end of the lease it covers.", "Dari database renewal: kapan surat done deal atau pengakhiran didistribusikan, dibanding akhir sewa yang dicakup.")}</div></div>
+            <span className="muted small">{late.filter((l) => l.flag === "late" || l.flag === "holdover").length} {L("late", "terlambat")}</span>
+          </div>
+          <div className="table-wrap">
+            <table className="table compact">
+              <thead><tr><th>{L("Tenant", "Tenant")}</th><th>{L("Lot", "Unit")}</th><th>{L("Lease end", "Akhir sewa")}</th><th>{L("Confirmed", "Dikonfirmasi")}</th><th className="r">{L("Days after end", "Hari setelah berakhir")}</th><th>{L("Outcome", "Hasil")}</th><th>{L("KPI verdict", "Penilaian KPI")}</th><th></th></tr></thead>
+              <tbody>
+                {late.map((l, i) => (
+                  <tr key={i}>
+                    <td><b>{titleCase(l.r.store)}</b></td>
+                    <td className="muted">{l.r.unit}</td>
+                    <td>{dateLabel(l.r.end_now, lang)}</td>
+                    <td>{l.conf ? dateLabel(l.conf, lang) : "–"}</td>
+                    <td className="r">{l.d == null ? "–" : l.flag === "holdover" ? <span className="late-days">{l.d}</span> : l.d > 0 ? <span className="late-days">+{l.d}</span> : "0"}</td>
+                    <td className="muted">{l.outcome === "renewed" ? L(`Renewed${l.r.end_new ? ` to ${dateLabel(l.r.end_new, lang)}` : ""}`, `Diperpanjang${l.r.end_new ? ` sampai ${dateLabel(l.r.end_new, lang)}` : ""}`) : l.outcome === "terminated" ? L("Terminated", "Diakhiri") : (l.r.status ? titleCase(l.r.status) : "–")}</td>
+                    <td className="muted tiny">{l.r.ontime_final && l.r.ontime_final !== "N/A" ? titleCase(l.r.ontime_final) : "–"}</td>
+                    <td>{flagPill(l.flag)}</td>
+                  </tr>
+                ))}
+                {!late.length && <tr><td colSpan={8} className="muted">{t.nothing}</td></tr>}
+              </tbody>
+            </table>
+          </div>
+          <p className="muted tiny">{L("\"Date to check\": the confirmation date in the renewal database is later than today, which is likely a typing error. \"No letter date\": the lease was terminated but no letter date is recorded.", "\"Tanggal perlu dicek\": tanggal konfirmasi di database renewal lebih dari hari ini, kemungkinan salah ketik. \"Tanpa tanggal surat\": sewa diakhiri tetapi tanggal suratnya tidak tercatat.")}{lateKpi.length ? L(` In the last 12 months, ${lateKpi.length} more were confirmed before the lease ended but after the KPI final deadline: ${lateKpi.map(titleCase).join(", ")}.`, ` Dalam 12 bulan terakhir, ${lateKpi.length} lainnya dikonfirmasi sebelum sewa berakhir tetapi setelah batas akhir KPI: ${lateKpi.map(titleCase).join(", ")}.`) : ""}</p>
+        </div>
         <Actions title={x.recActions} sub={x.fromData} items={actions} />
       </div>
     </Shell>

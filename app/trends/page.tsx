@@ -10,6 +10,8 @@ import { buildActions } from "@/lib/insights";
 import { buildReminders } from "@/lib/reminders";
 import { addDays, jakartaToday, leasingKpis, occupancyHistory, zoneOf } from "@/lib/leasing";
 import { COMING_SOON, flyerOf, flyerStatus, slotIds } from "@/lib/floorplan";
+import { Pill } from "@/components/ui";
+import { monthsBetween, rankInGroups, rentBurden, tenantPerf } from "@/lib/perf";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +48,8 @@ export default async function Trends() {
   const L = (en: string, id: string) => (lang === "id" ? id : en);
 
   // movers vs last year (revenue sharing tenants)
-  const tm = await getTenantMonths(shiftMonth(latest, -12), latest);
+  const yearStart = latest.slice(0, 4) + "-01-01";
+  const tm = await getTenantMonths(shiftMonth(yearStart, -12), latest);
   const ly = new Map(tm.filter((r) => r.month === shiftMonth(latest, -12)).map((r) => [r.tenant_id, r.sales ?? 0]));
   const movers = tm.filter((r) => r.month === latest && (r.sales ?? 0) > 0 && (ly.get(r.tenant_id) ?? 0) > 0).map((r) => ({ ...r, yoy: (r.sales ?? 0) / ly.get(r.tenant_id)! - 1 })).sort((a, b) => a.yoy - b.yoy);
 
@@ -149,6 +152,20 @@ export default async function Trends() {
     history: stays.filter((s) => overlaps(s.unit, u.unit)).sort((a, b) => b.start_date.localeCompare(a.start_date)).map((s) => ({ store: s.store, from: s.start_date, to: s.end_date })),
   }));
 
+  // rent burden: what each revenue sharing tenant owes in rent and service charge against its sales, year to date
+  const ytd = monthsBetween(yearStart, latest);
+  const perf = tenantPerf(tenants, tm, ytd).filter((p) => p.status === "active");
+  const peerIdx = new Map(rankInGroups(perf, "theme").map((r) => [r.id, r]));
+  const burden = rentBurden(perf, terms, units, tenants, today).filter((b) => b.level !== "ok").sort((a, b) => b.costShare - a.costShare);
+  const whyHeavy = (b: (typeof burden)[number]) => b.minBinding
+    ? L("Minimum rent applies: sales too low to cover it", "Sewa minimum berlaku: omzet tidak cukup")
+    : (b.pct ?? 0) > b.limits[0]
+      ? L("The % share alone is above the yardstick", "Persentase kontrak saja sudah di atas patokan")
+      : L(`Service charge (${rp(b.sc, lang)}/month) tips it over`, `Service charge (${rp(b.sc, lang)}/bulan) membuatnya lewat batas`);
+  if (burden.length) insights.push(L(
+    `${burden.filter((b) => b.level === "unsustainable").length} revenue sharing tenants owe more than they can carry in rent and service charge (${burden.filter((b) => b.level === "unsustainable").slice(0, 4).map((b) => titleCase(b.p.name)).join(", ")}), and ${burden.filter((b) => b.level === "stretched").length} more are stretched.`,
+    `${burden.filter((b) => b.level === "unsustainable").length} tenant revenue sharing menanggung sewa dan service charge di atas kemampuannya (${burden.filter((b) => b.level === "unsustainable").slice(0, 4).map((b) => titleCase(b.p.name)).join(", ")}), dan ${burden.filter((b) => b.level === "stretched").length} lainnya sudah berat.`));
+
   const reminders = buildReminders(tenants, terms, special, today, lang);
   const actions = buildActions({ lang, today, tenants, units, special, reminders, stays }).filter((a) => a.page === "trends");
 
@@ -207,6 +224,38 @@ export default async function Trends() {
           </div>
         </div>
 
+
+        <div className="card span-4" id="burden">
+          <div className="card-head">
+            <div><h3>{L("Rent too heavy for sales", "Sewa terlalu berat dibanding omzet")}</h3><div className="muted tiny">{L(`Revenue sharing tenants, ${monthLabel(yearStart, false, lang)}–${monthLabel(latest, true, lang)}. Rent owed under the lease plus service charge, as a share of the tenant's sales.`, `Tenant revenue sharing, ${monthLabel(yearStart, false, lang)}–${monthLabel(latest, true, lang)}. Sewa terutang sesuai kontrak ditambah service charge, sebagai porsi dari omzet tenant.`)}</div></div>
+            <span className="muted small">{burden.length} {L("tenants", "tenant")}</span>
+          </div>
+          <div className="table-wrap">
+            <table className="table compact">
+              <thead><tr>
+                <th>{L("Tenant", "Tenant")}</th><th className="r">{L("Sales / month", "Omzet / bulan")}</th><th className="r">{L("vs peers", "vs grup")}</th><th className="r">{L("Contract share", "Persentase kontrak")}</th>
+                <th className="r">{L("Rent ÷ sales", "Sewa ÷ omzet")}</th><th className="r">{L("Rent + SC ÷ sales", "Sewa + SC ÷ omzet")}</th><th className="r">{L("After relief", "Setelah keringanan")}</th><th>{L("Verdict", "Penilaian")}</th><th>{L("Why", "Penyebab")}</th>
+              </tr></thead>
+              <tbody>
+                {burden.map((b) => (
+                  <tr key={b.p.id}>
+                    <td><b>{titleCase(b.p.name)}</b> <span className="muted tiny">{titleCase(b.p.class_name)}</span></td>
+                    <td className="r">{rp(b.p.avg, lang)}</td>
+                    <td className="r">{peerIdx.get(b.p.id)?.peers! > 1 ? Math.round(peerIdx.get(b.p.id)!.index) : "–"}</td>
+                    <td className="r">{b.pct == null ? "–" : pct(b.pct, 0, lang)}</td>
+                    <td className="r">{pct(b.rentShare, 1, lang)}</td>
+                    <td className="r"><b>{pct(b.costShare, 1, lang)}</b></td>
+                    <td className="r muted">{pct(b.paidShare, 1, lang)}</td>
+                    <td><Pill tone={b.level === "unsustainable" ? "red" : "orange"}>{b.level === "unsustainable" ? L("Can't carry it", "Tidak sanggup") : L("Stretched", "Berat")}</Pill></td>
+                    <td className="muted tiny" style={{ whiteSpace: "normal", minWidth: 150 }}>{whyHeavy(b)}</td>
+                  </tr>
+                ))}
+                {!burden.length && <tr><td colSpan={9} className="muted">{t.nothing}</td></tr>}
+              </tbody>
+            </table>
+          </div>
+          <p className="muted tiny">{L("Yardstick for outlet tenants: total occupancy cost above 15% of sales is stretched and above 25% can't be carried for long; food & beverage 20% and 30%. \"After relief\" uses the rent actually billed after discounts and waivers. \"vs peers\" is sales per m² against the median of the same area type and theme (100 = median).", "Patokan tenant outlet: total biaya sewa di atas 15% omzet sudah berat dan di atas 25% tidak bisa ditanggung lama; makanan & minuman 20% dan 30%. \"Setelah keringanan\" memakai sewa yang benar-benar ditagih setelah diskon dan pembebasan. \"vs grup\" adalah omzet per m² dibanding median tipe area dan tema yang sama (100 = median).")}</p>
+        </div>
         <Actions title={x.recActions} sub={x.fromData} items={actions} />
       </div>
     </Shell>

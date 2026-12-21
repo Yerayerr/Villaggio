@@ -71,6 +71,14 @@ export type RenewalRow = {
   status: string | null;
   remarks: string | null;
   deal_rent: number | null;
+  /** RENEWAL sheet only: when the renewal deal / termination letter went out, and the KPI verdicts */
+  deal_date?: string | null;
+  termination_date?: string | null;
+  ontime?: string | null;
+  ontime_final?: string | null;
+  deadline?: string | null;
+  final_deadline?: string | null;
+  sqm?: number | null;
 };
 
 export type Payload = {
@@ -314,7 +322,8 @@ export function readRenewal(wb: ExcelJS.Workbook): RenewalRow[] {
   for (const r of rowsOf(ren, 6)) {
     const store = str(r[3]);
     if (!store || typeof val(r[1]) !== "number") continue;
-    out.push({ sheet: "renewal", store: store.toUpperCase(), unit: str(r[26]), scheme: str(r[33]), start_now: day(r[4]), end_now: day(r[5]), start_new: day(r[6]), end_new: day(r[7]), status: str(r[10]), remarks: str(r[11]), deal_rent: num(r[56]) });
+    out.push({ sheet: "renewal", store: store.toUpperCase(), unit: str(r[26]), scheme: str(r[33]), start_now: day(r[4]), end_now: day(r[5]), start_new: day(r[6]), end_new: day(r[7]), status: str(r[10]), remarks: str(r[11]), deal_rent: num(r[56]),
+      deal_date: day(r[8]), termination_date: day(r[9]), deadline: day(r[13]), ontime: str(r[16]), final_deadline: day(r[18]), ontime_final: str(r[21]), sqm: num(r[27]) });
   }
   const nt = wb.getWorksheet("NEW TENANT");
   if (nt) {
@@ -336,8 +345,8 @@ const addDays = (iso: string, n: number) => new Date(Date.parse(iso) + n * 864e5
 export async function buildPayload(occFile: Buffer, renFile: Buffer, password: string, tenantNames: string[]): Promise<Payload> {
   const occ = readOccupancy(await openWorkbook(occFile, password), tenantNames);
   const ref = occ.report_date ?? new Date().toISOString().slice(0, 10);
-  // keep renewal rows that still matter: open ones, and anything dated within the last 6 months or later
-  const recent = addDays(ref, -183);
+  // keep renewal rows that still matter: open ones, and anything dated from the start of last year on
+  const recent = `${Number(ref.slice(0, 4)) - 1}-01-01`;
   const renewals = readRenewal(await openWorkbook(renFile, password)).filter(
     (r) => !/DONE|CANCEL/i.test(r.status ?? "") || [r.end_now, r.start_new, r.end_new].some((d) => !!d && d >= recent),
   );

@@ -5,7 +5,7 @@ import type { Reminder } from "./reminders";
 import { dateLabel, pct, rp, titleCase } from "./format";
 import { addDays, groupStats, impactNow, leasingKpis, termActiveOn } from "./leasing";
 
-export type Action = { title: string; detail: string; href: string; page: "tenants" | "relief" | "rent" | "trends" };
+export type Action = { title: string; detail: string; href: string; page: "tenants" | "relief" | "rent" | "trends" | "rankings" | "budget" };
 
 const list = (names: string[], max = 4) => {
   const n = names.map(titleCase);

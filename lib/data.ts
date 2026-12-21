@@ -194,3 +194,96 @@ export async function getSnapshotUnits(snapshotId: number): Promise<{ unit: stri
   if (error) return [];
   return (data ?? []).map((r: any) => ({ ...r, sqm: Number(r.sqm ?? 0) }));
 }
+
+/** Monthly KPI figures: actual (monthly KPI report), budget (Budget 2026 / 2027) and forecast (2025 Sep–Dec, Dec 2026 best estimate). */
+export type KpiMonth = {
+  scenario: "actual" | "budget" | "forecast";
+  month: string;
+  nla: number;
+  occupied: number;
+  exp_sqm: number | null;
+  rental: number;
+  sc: number;
+  disc_rental: number | null;
+  disc_sc: number | null;
+  grace_rental: number | null;
+  grace_sc: number | null;
+  target_occ: number | null;
+  target_avg: number | null;
+  src: string | null;
+};
+
+/** One lot's budget (b_) and actual (a_) for one year, Jan..Dec, in Rp thousand (Leasing Income Report). Discounts are negative; grace periods positive (to deduct). */
+export type KpiLot = {
+  year: number;
+  lot: string;
+  store: string;
+  area: number | null;
+  kind: "rs" | "fixed" | "ended" | "pipeline";
+  b_rent: number[] | null; a_rent: number[] | null;
+  b_sc: number[] | null; a_sc: number[] | null;
+  b_drent: number[] | null; a_drent: number[] | null;
+  b_dsc: number[] | null; a_dsc: number[] | null;
+  b_grent: number[] | null; a_grent: number[] | null;
+  b_gsc: number[] | null; a_gsc: number[] | null;
+};
+
+export type KpiNote = { id: number; month: string; store: string | null; metric: string; note: string };
+
+/** A row of the renewal database's RENEWAL sheet: current lease, the new term or termination, and when it was confirmed. */
+export type RenewalLog = {
+  id: number;
+  store: string;
+  unit: string | null;
+  sqm: number | null;
+  scheme: string | null;
+  start_now: string | null;
+  end_now: string | null;
+  start_new: string | null;
+  end_new: string | null;
+  status: string | null;
+  remarks: string | null;
+  deal_date: string | null;
+  termination_date: string | null;
+  deadline: string | null;
+  ontime: string | null;
+  final_deadline: string | null;
+  ontime_final: string | null;
+};
+
+const nn = (v: unknown) => (v == null ? null : Number(v));
+const arr = (v: unknown) => (Array.isArray(v) ? v.map(Number) : null);
+
+export async function getKpiMonthly(): Promise<KpiMonth[]> {
+  const { data, error } = await supabase.from("kpi_monthly").select("*").order("month");
+  if (error) return [];
+  return (data ?? []).map((r: any) => ({
+    ...r,
+    nla: Number(r.nla), occupied: Number(r.occupied), exp_sqm: nn(r.exp_sqm), rental: Number(r.rental), sc: Number(r.sc),
+    disc_rental: nn(r.disc_rental), disc_sc: nn(r.disc_sc), grace_rental: nn(r.grace_rental), grace_sc: nn(r.grace_sc),
+    target_occ: nn(r.target_occ), target_avg: nn(r.target_avg),
+  }));
+}
+
+export async function getKpiLots(year: number): Promise<KpiLot[]> {
+  const { data, error } = await supabase.from("kpi_lot").select("*").eq("year", year).limit(1000);
+  if (error) return [];
+  return (data ?? []).map((r: any) => ({
+    ...r, area: nn(r.area),
+    b_rent: arr(r.b_rent), a_rent: arr(r.a_rent), b_sc: arr(r.b_sc), a_sc: arr(r.a_sc),
+    b_drent: arr(r.b_drent), a_drent: arr(r.a_drent), b_dsc: arr(r.b_dsc), a_dsc: arr(r.a_dsc),
+    b_grent: arr(r.b_grent), a_grent: arr(r.a_grent), b_gsc: arr(r.b_gsc), a_gsc: arr(r.a_gsc),
+  }));
+}
+
+export async function getKpiNotes(): Promise<KpiNote[]> {
+  const { data, error } = await supabase.from("kpi_notes").select("*").order("id");
+  if (error) return [];
+  return data ?? [];
+}
+
+export async function getRenewalLog(): Promise<RenewalLog[]> {
+  const { data, error } = await supabase.from("renewal_log").select("*").order("end_now").limit(2000);
+  if (error) return [];
+  return (data ?? []).map((r: any) => ({ ...r, sqm: nn(r.sqm) }));
+}

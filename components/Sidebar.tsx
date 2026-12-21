@@ -1,9 +1,9 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { IconChart, IconDb, IconGrid, IconHelp, IconLogo, IconStore, IconCalendar, IconTag, IconUpload, IconDiff } from "./Icons";
+import { IconChart, IconDb, IconGrid, IconHelp, IconLogo, IconStore, IconCalendar, IconTag, IconUpload, IconDiff, IconTrophy, IconScale } from "./Icons";
 
-type Labels = Record<"dashboard" | "tenants" | "relief" | "rentChanges" | "trends" | "actions" | "menu" | "general" | "editData" | "help" | "liveTitle" | "liveSub" | "openTables" | "brandSub" | "changes" | "upload", string>;
+type Labels = Record<"dashboard" | "tenants" | "relief" | "rentChanges" | "trends" | "actions" | "menu" | "general" | "editData" | "help" | "liveTitle" | "liveSub" | "openTables" | "brandSub" | "changes" | "upload" | "rankings" | "budget", string>;
 
 export default function Sidebar({ supabaseUrl, openActions, t }: { supabaseUrl: string; openActions?: number; t: Labels }) {
   const path = usePathname();
@@ -12,7 +12,9 @@ export default function Sidebar({ supabaseUrl, openActions, t }: { supabaseUrl: 
     { href: "/tenants", label: t.tenants, icon: IconStore, key: "tenants" },
     { href: "/relief", label: t.relief, icon: IconTag, key: "relief" },
     { href: "/rent-changes", label: t.rentChanges, icon: IconCalendar, key: "rent" },
+    { href: "/rankings", label: t.rankings, icon: IconTrophy, key: "rankings" },
     { href: "/trends", label: t.trends, icon: IconChart, key: "trends" },
+    { href: "/budget", label: t.budget, icon: IconScale, key: "budget" },
     { href: "/changes", label: t.changes, icon: IconDiff, key: "changes" },
   ];
   return (
