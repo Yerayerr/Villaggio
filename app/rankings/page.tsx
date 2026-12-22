@@ -87,7 +87,14 @@ export default async function Rankings({ searchParams }: { searchParams: Promise
     detail: slipping.slice(0, 5).map((p) => `${titleCase(p.name)} ${pct(p.yoy, 0, lang)}`).join(", ") + L(" against the same months last year.", " dibanding bulan yang sama tahun lalu."),
   });
 
-  const hasFilters = fArea !== "all" || fTheme !== "all" || by !== "theme" || period !== "all";
+  const byHref = (b: "theme" | "class") => {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries(sp)) if (v && k !== "by") q.set(k, v);
+    if (b === "class") q.set("by", "class");
+    const qs = q.toString();
+    return "/rankings" + (qs ? "?" + qs : "");
+  };
+  const hasFilters = fArea !== "all" || fTheme !== "all" || period !== "all";
   return (
     <Shell>
       <div className="page-head">
@@ -98,7 +105,6 @@ export default async function Rankings({ searchParams }: { searchParams: Promise
       </div>
       <div className="filters">
         <FilterSelect name="period" label={L("Period", "Periode")} value={period} options={periodOpts} />
-        <FilterSelect name="by" label={L("Peer group", "Grup pembanding")} value={by === "class" ? "class" : "all"} options={[{ value: "all", label: L("Area type + theme", "Tipe area + tema") }, { value: "class", label: L("Area type + class", "Tipe area + kelas") }]} />
         <FilterSelect name="area" label={x.fArea} value={fArea} options={[{ value: "all", label: x.any }, ...areas.map((a) => ({ value: a, label: areaLabel(a) }))]} />
         <FilterSelect name="theme" label={x.fTheme} value={fTheme} options={[{ value: "all", label: x.any }, ...themes.map((a) => ({ value: a, label: x.themes[a] ?? titleCase(a) }))]} />
         {hasFilters ? <a className="btn btn-outline btn-sm clear" href="/rankings">{x.clear}</a> : null}
@@ -128,6 +134,40 @@ export default async function Rankings({ searchParams }: { searchParams: Promise
       </div>
 
       <div className="grid">
+        <div className="span-4 section-row" id="groups">
+          <div>
+            <h2 className="section-h">{L("Top performers within each peer group", "Kinerja terbaik di tiap grup pembanding")}</h2>
+            <p className="muted small">{by === "class" ? L("Tenants with the same area type and the same class.", "Tenant dengan tipe area dan kelas yang sama.") : L("Tenants with the same area type and the same theme.", "Tenant dengan tipe area dan tema yang sama.")}</p>
+          </div>
+          <div className="filter"><span className="muted tiny">{L("Peer group", "Grup pembanding")}</span><div className="seg"><a href={byHref("theme")} className={by === "theme" ? "on" : ""}>{L("Area type + theme", "Tipe area + tema")}</a><a href={byHref("class")} className={by === "class" ? "on" : ""}>{L("Area type + class", "Tipe area + kelas")}</a></div></div>
+        </div>
+        {multi.map((g) => {
+          const max = Math.max(...g.map((p) => p.psm));
+          return (
+            <div key={g[0].group} className="card span-2">
+              <div className="card-head"><div><h3>{groupName(g[0])}</h3><div className="muted tiny">{L(`${g.length} tenants · median ${money(g[0].median)} / m² / month`, `${g.length} tenant · median ${money(g[0].median)} / m² / bulan`)}</div></div></div>
+              <ul className="rank-list">
+                {g.map((p) => (
+                  <li key={p.id}>
+                    <div className={"rank" + (p.rank === 1 ? " gold" : "")}>{p.rank}</div>
+                    <div className="grow">
+                      <div className="rank-line"><span className="list-title">{titleCase(p.name)}</span><span className="small"><b>{money(p.psm)}</b> <span className="muted tiny">/ m²</span></span></div>
+                      <div className="rbar"><span style={{ width: `${Math.max(3, (p.psm / max) * 100)}%` }} className={p.index >= 100 ? "above" : "below"} /></div>
+                    </div>
+                    <IndexPill v={p.index} lang={lang} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
+        {single.length ? (
+          <div className="card span-4">
+            <div className="card-head"><h3>{L("No peer in the same group", "Tanpa pembanding di grup yang sama")}</h3><span className="muted small">{L("compared with the mall median instead", "dibanding median mal")}</span></div>
+            <div className="chips">{single.map((p) => <span key={p.id} className="chip chip-sm">{titleCase(p.name)} · {groupName(p)} · {money(p.psm)} / m² · {mallMed ? Math.round((p.psm / mallMed) * 100) : "–"}</span>)}</div>
+          </div>
+        ) : null}
+
         <div className="card span-4" id="overall">
           <div className="card-head"><h3>{L("Overall ranking", "Peringkat keseluruhan")}</h3><span className="muted small">{periodLabel}</span></div>
           <div className="table-wrap">
@@ -158,33 +198,6 @@ export default async function Rankings({ searchParams }: { searchParams: Promise
           <p className="muted tiny">{L("Amounts in Rp million. Sales per m² per month = sales in the period ÷ store area ÷ months with sales. 100 = the median. Fixed rent tenants don't report sales to us, so they can't be ranked. Tenants whose lease has ended are left out.", "Nilai dalam Rp juta. Omzet per m² per bulan = omzet periode ÷ luas toko ÷ bulan beroperasi. 100 = median. Tenant sewa tetap tidak melaporkan omzet, jadi tidak bisa diperingkat. Tenant yang sewanya sudah berakhir tidak dihitung.")}</p>
         </div>
 
-        <div className="span-4" id="groups"><h2 className="section-h">{L("Top performers within each peer group", "Kinerja terbaik di tiap grup pembanding")}</h2><p className="muted small" style={{ marginTop: -6 }}>{by === "class" ? L("Same area type and same class.", "Tipe area dan kelas yang sama.") : L("Same area type and same theme. Switch the peer group filter to compare by class.", "Tipe area dan tema yang sama. Ganti filter grup pembanding untuk membandingkan per kelas.")}</p></div>
-        {multi.map((g) => {
-          const max = Math.max(...g.map((p) => p.psm));
-          return (
-            <div key={g[0].group} className="card span-2">
-              <div className="card-head"><div><h3>{groupName(g[0])}</h3><div className="muted tiny">{L(`${g.length} tenants · median ${money(g[0].median)} / m² / month`, `${g.length} tenant · median ${money(g[0].median)} / m² / bulan`)}</div></div></div>
-              <ul className="rank-list">
-                {g.map((p) => (
-                  <li key={p.id}>
-                    <div className={"rank" + (p.rank === 1 ? " gold" : "")}>{p.rank}</div>
-                    <div className="grow">
-                      <div className="rank-line"><span className="list-title">{titleCase(p.name)}</span><span className="small"><b>{money(p.psm)}</b> <span className="muted tiny">/ m²</span></span></div>
-                      <div className="rbar"><span style={{ width: `${Math.max(3, (p.psm / max) * 100)}%` }} className={p.index >= 100 ? "above" : "below"} /></div>
-                    </div>
-                    <IndexPill v={p.index} lang={lang} />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          );
-        })}
-        {single.length ? (
-          <div className="card span-4">
-            <div className="card-head"><h3>{L("No peer in the same group", "Tanpa pembanding di grup yang sama")}</h3><span className="muted small">{L("compared with the mall median instead", "dibanding median mal")}</span></div>
-            <div className="chips">{single.map((p) => <span key={p.id} className="chip chip-sm">{titleCase(p.name)} · {groupName(p)} · {money(p.psm)} / m² · {mallMed ? Math.round((p.psm / mallMed) * 100) : "–"}</span>)}</div>
-          </div>
-        ) : null}
         <Actions title={x.recActions} sub={L("From the ranking", "Dari peringkat")} items={actions} />
       </div>
     </Shell>

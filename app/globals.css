@@ -303,6 +303,9 @@ a.card.stat.featured { color: #fff; }
 
 /* rankings */
 .section-h { font-size: 17px; font-weight: 600; margin: 10px 0 8px; }
+.section-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; }
+.section-row .section-h { margin-bottom: 4px; }
+.section-row p { margin: 0; }
 .rank-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .rank-list li { display: flex; gap: 12px; align-items: center; }
 .rank.gold { background: var(--g700); color: #fff; }
