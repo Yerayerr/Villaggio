@@ -63,9 +63,10 @@ export default async function RentChanges() {
     closings.splice(i, 1);
     renewals.push({ ...c, title: x.schemeChange, detail: [o.unit, noteOf(c.name)].filter(Boolean).join(" · "), pill: x.schemeChange.split(",")[0], tone: "blue", kind: "renewal" });
   }
-  // the note goes on the latest event of each tenant only (e.g. Bonia's "lease ends" row, not also its renewal row)
+  // the note goes on one event per tenant: its lease end row if it has one (e.g. Bonia), else its latest event
   const latest = new Map<string, Ev>();
-  for (const e of [...openings, ...closings, ...increases, ...renewals]) if (e.title !== x.schemeChange && noteOf(e.name) && (!latest.has(e.name) || e.date > latest.get(e.name)!.date)) latest.set(e.name, e);
+  const rank = (e: Ev) => (e.kind === "closing" || e.kind === "ending" ? "1" : "0") + e.date;
+  for (const e of [...openings, ...closings, ...increases, ...renewals]) if (e.title !== x.schemeChange && noteOf(e.name) && (!latest.has(e.name) || rank(e) > rank(latest.get(e.name)!))) latest.set(e.name, e);
   for (const e of latest.values()) e.detail = `${e.detail} · ${noteOf(e.name)}`;
 
   const sections = [
