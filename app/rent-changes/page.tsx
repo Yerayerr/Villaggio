@@ -38,7 +38,7 @@ export default async function RentChanges() {
   for (const tn of active) {
     if (!tn.lease_end || tn.lease_end < today || tn.lease_end > addDays(today, 92)) continue;
     const st = statusOf(tn.name, tn.unit);
-    if (st && /NOT|CANCEL|TIDAK|CLOSE|TUTUP|KELUAR/i.test(st.status ?? "")) closings.push({ date: tn.lease_end, name: tn.name, title: x.closesOn, detail: `${tn.unit ?? ""} · ${st.status}`, pill: x.closesOn, tone: "red", kind: "closing" });
+    if (st && /NOT|CANCEL|TIDAK|CLOSE|TUTUP|KELUAR|TERMINAT/i.test(st.status ?? "")) closings.push({ date: tn.lease_end, name: tn.name, title: x.closesOn, detail: `${tn.unit ?? ""} · ${st.status}`, pill: x.closesOn, tone: "red", kind: "closing" });
   }
 
   const increases: Ev[] = reminders
@@ -74,7 +74,7 @@ export default async function RentChanges() {
     { id: "increases", title: x.increases, sub: x.increasesSub, items: increases },
     { id: "renewals", title: x.renewals, sub: x.renewalsSub, items: renewals },
   ];
-  const actions = buildActions({ lang, today, tenants, units, special, reminders, stays }).filter((a) => a.page === "rent");
+  const actions = buildActions({ lang, today, tenants, units, special, reminders, stays, reserved: outlook.filter((o) => o.kind === "scheme_change" && o.unit).map((o) => o.unit!) }).filter((a) => a.page === "rent");
 
   // renewals and terminations confirmed after the lease end date (renewal database, RENEWAL sheet)
   const L = (en: string, id: string) => (lang === "id" ? id : en);
