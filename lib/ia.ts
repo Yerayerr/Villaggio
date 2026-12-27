@@ -69,7 +69,7 @@ const en = {
   openings: "Openings", closings: "Closings", increases: "Rent increases", renewals: "Renewals & leases ending",
   openingsSub: "new stores and first contracts", closingsSub: "leases that ended or end soon",
   increasesSub: "minimum rent, stepped rent and % share steps", renewalsSub: "renewed contracts and leases ending in 3 months",
-  closesOn: "Lease ends", closed: "Closed", vacantNow: "lot now vacant",
+  closesOn: "Lease ends", closed: "Closed", vacantNow: "lot now vacant", schemeChange: "Scheme change, not leaving",
   renewalStatus: "Renewal status",
   noRenewalRecord: "no renewal recorded yet",
   // trends
@@ -162,7 +162,7 @@ const id: Dict = {
   openings: "Pembukaan", closings: "Penutupan", increases: "Kenaikan sewa", renewals: "Perpanjangan & sewa berakhir",
   openingsSub: "toko baru dan kontrak pertama", closingsSub: "sewa yang sudah atau segera berakhir",
   increasesSub: "kenaikan sewa minimum, sewa bertahap dan persentase", renewalsSub: "kontrak diperpanjang dan sewa berakhir dalam 3 bulan",
-  closesOn: "Sewa berakhir", closed: "Tutup", vacantNow: "unit kini kosong",
+  closesOn: "Sewa berakhir", closed: "Tutup", vacantNow: "unit kini kosong", schemeChange: "Ganti skema, tidak keluar",
   renewalStatus: "Status renewal",
   noRenewalRecord: "belum ada catatan perpanjangan",
   trendsSub: "Pergerakan mal: riwayat omzet dan pendapatan, okupansi dari waktu ke waktu, dan layout saat ini.",

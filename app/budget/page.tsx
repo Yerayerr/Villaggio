@@ -2,7 +2,7 @@ import Shell from "@/components/Shell";
 import Actions from "@/components/Actions";
 import FilterSelect from "@/components/FilterSelect";
 import { Pill } from "@/components/ui";
-import { getKpiLots, getKpiMonthly, getKpiNotes, type KpiMonth } from "@/lib/data";
+import { getKpiLots, getKpiMonthly, getKpiNotes, getTenantOutlook, type KpiMonth, type TenantOutlook } from "@/lib/data";
 import { explain, lotVariance, totals, volumeRate, type Totals, type Why } from "@/lib/bva";
 import { monthLabel, monthShort, pct, rp, titleCase } from "@/lib/format";
 import { getLang } from "@/lib/lang";
@@ -63,7 +63,7 @@ export default async function Budget({ searchParams }: { searchParams: Promise<R
   const sp = await searchParams;
   const { lang, t, x } = await getLang();
   const L = (en: string, id: string) => (lang === "id" ? id : en);
-  const [km, lots, notes] = await Promise.all([getKpiMonthly(), getKpiLots(2026), getKpiNotes()]);
+  const [km, lots, notes, outlook] = await Promise.all([getKpiMonthly(), getKpiLots(2026), getKpiNotes(), getTenantOutlook()]);
   const actual26 = km.filter((r) => r.scenario === "actual" && r.month.startsWith("2026"));
   if (!actual26.length) {
     return <Shell><div className="page-head"><div><h1>{t.budget}</h1><p className="muted">{L("No budget or KPI figures loaded yet.", "Belum ada data budget atau KPI.")}</p></div></div></Shell>;
@@ -187,6 +187,22 @@ export default async function Budget({ searchParams }: { searchParams: Promise<R
 
   const viewHref = (v: "month" | "ytd") => `?${new URLSearchParams({ ...(sp.month ? { month: sp.month } : {}), ...(v === "ytd" ? { view: "ytd" } : {}), ...(sp.chart ? { chart: sp.chart } : {}) })}`;
   const chartHref = (c: Metric) => `?${new URLSearchParams({ ...(sp.month ? { month: sp.month } : {}), ...(ytd ? { view: "ytd" } : {}), chart: c })}#chart`;
+  // tenant plan behind Budget 2027 vs what has happened since
+  type PlanTab = "moves" | "openings" | "discounts";
+  const planTab: PlanTab = sp.plan === "openings" || sp.plan === "discounts" ? sp.plan : "moves";
+  const planHref = (p: PlanTab) => `?${new URLSearchParams({ ...(sp.month ? { month: sp.month } : {}), ...(ytd ? { view: "ytd" } : {}), ...(sp.chart ? { chart: sp.chart } : {}), ...(p !== "moves" ? { plan: p } : {}) })}#plan`;
+  const planRows = outlook.filter((o) => o.section === planTab);
+  const assumptions = outlook.filter((o) => o.section === "assumptions");
+  const tabLabel: Record<PlanTab, string> = { moves: L("Tenant moves", "Pergerakan tenant"), openings: L("New tenants", "Tenant baru"), discounts: L("2027 discounts", "Diskon 2027") };
+  const verdictPill = (v: TenantOutlook["verdict"]) =>
+    v === "holds" ? <Pill tone="green">{L("Plan holds", "Sesuai rencana")}</Pill>
+    : v === "earlier" ? <Pill tone="green">{L("Earlier than budget", "Lebih cepat dari budget")}</Pill>
+    : v === "later" ? <Pill tone="orange">{L("Later than budget", "Lebih lambat dari budget")}</Pill>
+    : v === "changed" ? <Pill tone="red">{L("Differs from budget", "Berbeda dari budget")}</Pill>
+    : v === "open" ? <Pill tone="grey">{L("Not confirmed yet", "Belum dikonfirmasi")}</Pill> : null;
+  const tx = (o: TenantOutlook, f: "plan" | "status") => (lang === "id" ? o[`${f}_id` as const] : o[`${f}_en` as const]) ?? "";
+  const planCount = (sec: PlanTab, v?: TenantOutlook["verdict"]) => outlook.filter((o) => o.section === sec && (!v || o.verdict === v)).length;
+  const assumptionTitle: Record<string, string> = { "Sales growth": "Pertumbuhan omzet", "Tenants with flat sales": "Tenant dengan omzet datar", "First-year sales for new tenants": "Omzet tahun pertama tenant baru", "Meetings behind the numbers": "Meeting di balik angka" };
   const varCell = (r: Row) => {
     if (r.a == null || r.b == null) return <><td className="r muted">–</td><td className="r muted">–</td></>;
     const d = r.a - r.b;
@@ -300,6 +316,42 @@ export default async function Budget({ searchParams }: { searchParams: Promise<R
           </p>
         </div>
 
+        {outlook.length ? (
+          <div className="card span-4" id="plan">
+            <div className="card-head">
+              <div><h3>{L("Tenant plan behind Budget 2027, and what has happened since", "Rencana tenant di balik Budget 2027, dan perkembangannya")}</h3><div className="muted tiny">{L("Plan from the notes tab of the Budget 2027–2031 file (4 Nov 2026). Status from the leasing letters to 21 Dec 2026 and updates from the leasing team.", "Rencana dari tab notes file Budget 2027–2031 (4 Nov 2026). Status dari surat leasing s/d 21 Des 2026 dan update tim leasing.")}</div></div>
+              <div className="seg">{(["moves", "openings", "discounts"] as PlanTab[]).map((p) => <a key={p} href={planHref(p)} className={planTab === p ? "on" : ""}>{tabLabel[p]} <span className="chip-n">{planCount(p)}</span></a>)}</div>
+            </div>
+            <p className="muted small plan-sum">
+              {L(`${planCount(planTab, "holds") + planCount(planTab, "earlier")} on plan or ahead, ${planCount(planTab, "later")} later than budget, ${planCount(planTab, "changed")} different from budget, ${planCount(planTab, "open")} with no document yet.`, `${planCount(planTab, "holds") + planCount(planTab, "earlier")} sesuai atau lebih cepat, ${planCount(planTab, "later")} lebih lambat, ${planCount(planTab, "changed")} berbeda dari budget, ${planCount(planTab, "open")} belum ada dokumen.`)}
+            </p>
+            <div className="table-wrap">
+              <table className="table compact plan">
+                <thead><tr><th>{L("Tenant", "Tenant")}</th><th>{L("Budget 2027 assumed", "Asumsi Budget 2027")}</th><th>{L("Latest status", "Status terbaru")}</th><th></th></tr></thead>
+                <tbody>
+                  {planRows.map((o) => (
+                    <tr key={o.id}>
+                      <td><b>{nice(o.store)}</b>{o.unit ? <div className="muted tiny">{o.unit}{o.sqm ? ` · ${o.sqm.toLocaleString(loc, { maximumFractionDigits: 0 })} m²` : ""}</div> : null}</td>
+                      <td className="muted">{tx(o, "plan")}</td>
+                      <td>{tx(o, "status")}{o.source ? <div className="muted tiny">{o.source}</div> : null}</td>
+                      <td>{verdictPill(o.verdict)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ) : null}
+
+        {assumptions.length ? (
+          <div className="card span-4" id="assumptions">
+            <div className="card-head"><div><h3>{L("What Budget 2027 assumes", "Asumsi Budget 2027")}</h3><div className="muted tiny">{L("From the notes tab of the budget file. The file has no written meeting minutes.", "Dari tab notes file budget. File ini tidak berisi notulen meeting tertulis.")}</div></div></div>
+            <ul className="insights">
+              {assumptions.map((o) => <li key={o.id}><b>{lang === "id" ? assumptionTitle[o.store] ?? o.store : o.store}.</b> {tx(o, "plan")}</li>)}
+            </ul>
+          </div>
+        ) : null}
+
         <div className="card span-4" id="lots">
           <div className="card-head"><div><h3>{L("Variance by lot", "Selisih per unit")}</h3><div className="muted tiny">{L("Rp million. Leasing income report lines with a difference of Rp 1 million or more, biggest shortfall first. RS = revenue sharing.", "Rp juta. Baris leasing income report dengan selisih Rp 1 juta atau lebih, kekurangan terbesar di atas. RS = revenue sharing.")}</div></div><span className="muted small">{periodLabel}</span></div>
           <div className="table-wrap">
@@ -333,6 +385,7 @@ export default async function Budget({ searchParams }: { searchParams: Promise<R
           <ul className="insights">
             {[...new Set(km.map((r) => r.src).filter(Boolean) as string[])].map((s) => <li key={s}>{SRC[s] ? SRC[s][lang === "id" ? 1 : 0] : s}</li>)}
             <li>{L("Lot lines and the reasons above: Leasing Income Report 2026 (budget and actual per tenant).", "Baris per unit dan penyebab di atas: Leasing Income Report 2026 (budget dan aktual per tenant).")}</li>
+            {outlook.length ? <li>{L("Tenant plan: notes, Diskon Rental and Diskon SC tabs of Budget SVO 2027–2031 (4 Nov 2026), set against the leasing letters and updates from the leasing team.", "Rencana tenant: tab notes, Diskon Rental dan Diskon SC di Budget SVO 2027–2031 (4 Nov 2026), dibandingkan dengan surat leasing dan update tim leasing.")}</li> : null}
           </ul>
         </div>
       </div>

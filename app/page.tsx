@@ -4,7 +4,7 @@ import MonthPicker from "@/components/MonthPicker";
 import Actions from "@/components/Actions";
 import { Avatar, Pill, StatCard } from "@/components/ui";
 import { IconCalendar } from "@/components/Icons";
-import { getLeaseTerms, getMonthlyKpis, getRecommendations, getSpecialTerms, getTenantMonths, getTenants, getUnitHistory, getUnits } from "@/lib/data";
+import { getLeaseTerms, getMonthlyKpis, getRecommendations, getSpecialTerms, getTenantMonths, getTenants, getUnitHistory, getUnits, getTenantOutlook } from "@/lib/data";
 import { buildReminders, type Reminder } from "@/lib/reminders";
 import { buildActions } from "@/lib/insights";
 import { THEME_COLORS, addDays, groupStats, jakartaToday, leasingKpis, mixBy } from "@/lib/leasing";
@@ -55,7 +55,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     .filter((tn) => tn.status === "active" && tn.lease_end && tn.lease_end >= today && tn.lease_end <= addDays(today, 183))
     .sort((a, b) => a.lease_end!.localeCompare(b.lease_end!));
 
-  const actions = buildActions({ lang, today, tenants, units, special, reminders, stays });
+  const actions = buildActions({ lang, today, tenants, units, special, reminders, stays, reserved: (await getTenantOutlook()).filter((o) => o.kind === "scheme_change" && o.unit).map((o) => o.unit!) });
   const openRecs = recs.filter((r) => r.status !== "done" && (r.page ?? "dashboard") === "dashboard");
 
   // changes between the last two weekly uploads

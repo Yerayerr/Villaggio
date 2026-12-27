@@ -13,8 +13,9 @@ const list = (names: string[], max = 4) => {
 };
 const fmtSqm = (v: number, lang: Lang) => v.toLocaleString(lang === "id" ? "id-ID" : "en-US", { maximumFractionDigits: 0 });
 
-export function buildActions(args: { lang: Lang; today: string; tenants: Tenant[]; units: Unit[]; special: SpecialTerm[]; reminders: Reminder[]; stays: Stay[] }): Action[] {
+export function buildActions(args: { lang: Lang; today: string; tenants: Tenant[]; units: Unit[]; special: SpecialTerm[]; reminders: Reminder[]; stays: Stay[]; reserved?: string[] }): Action[] {
   const { lang, today, tenants, units, special, reminders, stays } = args;
+  const reserved = new Set(args.reserved ?? []);
   const L = (en: string, id: string) => (lang === "id" ? id : en);
   const out: Action[] = [];
   const k = leasingKpis(units);
@@ -22,7 +23,8 @@ export function buildActions(args: { lang: Lang; today: string; tenants: Tenant[
   const active = tenants.filter((t) => t.status === "active");
 
   // vacancy: biggest empty lots first
-  const vacant = units.filter((u) => u.status === "vacant").sort((a, b) => b.sqm - a.sqm);
+  // lots kept for a tenant that is only changing its lease scheme (see the Budget vs actual tenant plan) are not offered for re-letting
+  const vacant = units.filter((u) => u.status === "vacant" && !reserved.has(u.unit)).sort((a, b) => b.sqm - a.sqm);
   const lotLabel = (u: Unit) => {
     const ex = u.store.replace(/^VACANT\s*/i, "");
     const named = ex && !/^[A-Z]{1,3} - \d/.test(ex) ? ` ${titleCase(ex)}` : "";

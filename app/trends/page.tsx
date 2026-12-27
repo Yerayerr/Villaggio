@@ -2,7 +2,7 @@ import Shell from "@/components/Shell";
 import Actions from "@/components/Actions";
 import TrendChart from "@/components/TrendChart";
 import MallLayout, { type LotView } from "@/components/MallLayout";
-import { getLeaseTerms, getMonthlyKpis, getSnapshotUnits, getSpecialTerms, getTenantMonths, getTenants, getUnitHistory, getUnits, type Stay } from "@/lib/data";
+import { getLeaseTerms, getMonthlyKpis, getSnapshotUnits, getSpecialTerms, getTenantMonths, getTenants, getUnitHistory, getUnits, type Stay, getTenantOutlook } from "@/lib/data";
 import { getSnapshots } from "@/lib/changes";
 import { dateLabel, monthLabel, monthShort, pct, rp, shiftMonth, titleCase } from "@/lib/format";
 import { getLang } from "@/lib/lang";
@@ -167,7 +167,7 @@ export default async function Trends() {
     `${burden.filter((b) => b.level === "unsustainable").length} tenant revenue sharing menanggung sewa dan service charge di atas kemampuannya (${burden.filter((b) => b.level === "unsustainable").slice(0, 4).map((b) => titleCase(b.p.name)).join(", ")}), dan ${burden.filter((b) => b.level === "stretched").length} lainnya sudah berat.`));
 
   const reminders = buildReminders(tenants, terms, special, today, lang);
-  const actions = buildActions({ lang, today, tenants, units, special, reminders, stays }).filter((a) => a.page === "trends");
+  const actions = buildActions({ lang, today, tenants, units, special, reminders, stays, reserved: (await getTenantOutlook()).filter((o) => o.kind === "scheme_change" && o.unit).map((o) => o.unit!) }).filter((a) => a.page === "trends");
 
   return (
     <Shell>

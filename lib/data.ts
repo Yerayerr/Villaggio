@@ -287,3 +287,23 @@ export async function getRenewalLog(): Promise<RenewalLog[]> {
   if (error) return [];
   return (data ?? []).map((r: any) => ({ ...r, sqm: nn(r.sqm) }));
 }
+
+/** Budget 2027 tenant plan (notes tab of the budget file) next to what has happened since: letters and the leasing team's updates. */
+export type TenantOutlook = {
+  id: number; sort: number; section: "moves" | "openings" | "discounts" | "assumptions"; store: string; unit: string | null; sqm: number | null;
+  plan_en: string | null; plan_id: string | null; status_en: string | null; status_id: string | null;
+  verdict: "holds" | "later" | "earlier" | "changed" | "open" | null; kind: string | null;
+  rc_note_en: string | null; rc_note_id: string | null; source: string | null; updated_on: string;
+};
+
+export async function getTenantOutlook(): Promise<TenantOutlook[]> {
+  const { data, error } = await supabase.from("tenant_outlook").select("*").order("sort");
+  if (error) return [];
+  return (data ?? []).map((r: any) => ({ ...r, sqm: r.sqm == null ? null : nn(r.sqm) }));
+}
+
+/** The outlook row about a store, matched loosely by name ("BRAUN" finds "BRAUN BUFFEL"). */
+export function outlookFor(rows: TenantOutlook[], name: string): TenantOutlook | undefined {
+  const n = name.toUpperCase().trim();
+  return rows.find((o) => o.section === "moves" && (o.store === n || o.store.startsWith(n + " ") || n.startsWith(o.store + " ")));
+}

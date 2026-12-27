@@ -1,7 +1,7 @@
 import Shell from "@/components/Shell";
 import Actions from "@/components/Actions";
 import { Pill } from "@/components/ui";
-import { getLeaseTerms, getRenewalLog, getSpecialTerms, getTenants, getUnitHistory, getUnits, type RenewalLog } from "@/lib/data";
+import { getLeaseTerms, getRenewalLog, getSpecialTerms, getTenantOutlook, getTenants, getUnitHistory, getUnits, outlookFor, type RenewalLog } from "@/lib/data";
 import { getSnapshotRenewals, getSnapshots, type RenewalRow } from "@/lib/changes";
 import { dateLabel, monthShort, titleCase } from "@/lib/format";
 import { getLang } from "@/lib/lang";
@@ -16,7 +16,7 @@ type Ev = { date: string; name: string; title: string; detail: string; pill: str
 export default async function RentChanges() {
   const { lang, t, x } = await getLang();
   const today = jakartaToday();
-  const [tenants, terms, special, units, stays, snaps, log] = await Promise.all([getTenants(), getLeaseTerms(), getSpecialTerms(), getUnits(), getUnitHistory(), getSnapshots().catch(() => []), getRenewalLog()]);
+  const [tenants, terms, special, units, stays, snaps, log, outlook] = await Promise.all([getTenants(), getLeaseTerms(), getSpecialTerms(), getUnits(), getUnitHistory(), getSnapshots().catch(() => []), getRenewalLog(), getTenantOutlook()]);
   const reminders = buildReminders(tenants, terms, special, today, lang, 60, 183);
   const renewalsDb: RenewalRow[] = snaps.length ? await getSnapshotRenewals(snaps[0].id).catch(() => []) : [];
   const statusOf = (name: string, unit: string | null) => {
@@ -52,6 +52,21 @@ export default async function RentChanges() {
     const st = statusOf(tn.name, tn.unit);
     renewals.push({ date: tn.lease_end, name: tn.name, title: x.closesOn, detail: [tn.unit, t.schemes[tn.scheme], st ? `${x.renewalStatus}: ${st.status ?? "–"}${st.end_new ? ` → ${dateLabel(st.end_new, lang)}` : ""}` : x.noRenewalRecord].filter(Boolean).join(" · "), pill: x.closesOn, tone: st ? "blue" : "orange", kind: "ending" });
   }
+
+  // leasing team context (Budget vs actual tenant plan): a tenant whose lease only ended on paper to change scheme is not a closing,
+  // and events for tenants with a team note carry that note
+  const noteOf = (name: string) => { const o = outlookFor(outlook, name); return o ? (lang === "id" ? o.rc_note_id : o.rc_note_en) : null; };
+  for (let i = closings.length - 1; i >= 0; i--) {
+    const c = closings[i];
+    const o = outlookFor(outlook, c.name);
+    if (o?.kind !== "scheme_change") continue;
+    closings.splice(i, 1);
+    renewals.push({ ...c, title: x.schemeChange, detail: [o.unit, noteOf(c.name)].filter(Boolean).join(" · "), pill: x.schemeChange.split(",")[0], tone: "blue", kind: "renewal" });
+  }
+  // the note goes on the latest event of each tenant only (e.g. Bonia's "lease ends" row, not also its renewal row)
+  const latest = new Map<string, Ev>();
+  for (const e of [...openings, ...closings, ...increases, ...renewals]) if (e.title !== x.schemeChange && noteOf(e.name) && (!latest.has(e.name) || e.date > latest.get(e.name)!.date)) latest.set(e.name, e);
+  for (const e of latest.values()) e.detail = `${e.detail} · ${noteOf(e.name)}`;
 
   const sections = [
     { id: "openings", title: x.openings, sub: x.openingsSub, items: openings },
