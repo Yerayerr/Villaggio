@@ -32,7 +32,7 @@ const NEW: Future = {
     box(A.eastRow - 22, A.paris - 72, IN, ROW + 14, 5, "inner"),
     box(A.mkEnd + 8, A.oxford - 14, IN, ROW + 14, 6, "inner"),
     box(A.oxford + 6, R + 110, OUT, ROW, 8, "wing"),
-    box(R - 40, R + 110, IN, 46, 4, "wing"),
+    box(R - 140, R + 110, IN, 46, 6, "wing"),
     box(R + 8, R + 100, 96, 130, 2, "beside"),
     box(R + 262, R + 410, OUT, ROW, 3, "wing"),
     box(R + 262, R + 410, IN, ROW, 3, "wing"),
