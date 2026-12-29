@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { groupLabel, titleCase } from "@/lib/format";
 import { PLAN, flyerStatus, slotsOf, type Box, type Feature, type FlyerStatus } from "@/lib/floorplan";
+import { FUTURE, type Future, type PlanView } from "@/lib/expansion";
 
 export type LotView = {
   unit: string;
@@ -26,6 +27,7 @@ type L = {
   ends6: string; ends12: string; later: string; lotHistory: string; zones: Record<string, string>;
   themes: Record<string, string>; schemes: Record<string, string>; changedSince: string; rent: string; sc: string; lease: string; sqm: string;
   flyer: Record<FlyerStatus, string>; onFlyer: string; notOnMap: string; zoom: string; places: Record<string, string>;
+  future: { show: string; views: Record<PlanView, string>; next: string; labels: Record<string, string>; blocks: Record<string, string>; notes: Record<PlanView, string> };
 };
 
 type Mode = "theme" | "scheme" | "expiry" | "group" | "flyer";
@@ -77,10 +79,32 @@ function FeatureShape({ f, label }: { f: Feature; label: string }) {
   );
 }
 
+/** the next phase, drawn around today's plan */
+function FutureShapes({ f, l }: { f: Future; l: L["future"] }) {
+  return (
+    <g>
+      <path d={f.road} fill="none" stroke="#d9dcda" strokeWidth={44} />
+      {f.streets.map((b, i) => <rect key={"s" + i} x={b.x} y={b.y} width={b.w} height={b.h} fill="#f3f1ea" />)}
+      {f.parking.map((b, i) => <rect key={"p" + i} x={b.x} y={b.y} width={b.w} height={b.h} rx={6} fill="none" stroke="#9aa5a0" strokeWidth={1.4} strokeDasharray="3 5" />)}
+      {f.blocks.map((b, i) => (
+        <g key={"b" + i}>
+          <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={4} fill="#f3d9df" stroke="#a83a55" strokeWidth={1.8} strokeDasharray="7 4"><title>{`${l.next} · ${l.blocks[b.label ?? ""] ?? ""}`}</title></rect>
+          {Array.from({ length: (b.split ?? 1) - 1 }, (_, n) => { const x = b.x + ((n + 1) * b.w) / b.split!; return <line key={n} x1={x} x2={x} y1={b.y + 3} y2={b.y + b.h - 3} stroke="#d9a3b0" strokeWidth={1} />; })}
+        </g>
+      ))}
+      {f.dome && <circle cx={f.dome.x} cy={f.dome.y} r={f.dome.r} fill="#dbeaf0" stroke="#a83a55" strokeWidth={1.8} strokeDasharray="7 4" />}
+      {f.labels.map((t, i) => <text key={"t" + i} x={t.x} y={t.y} textAnchor="middle" dominantBaseline="central" fontSize={t.size ?? 16} fontWeight={600} fill={t.key === "road" || t.key === "parking" ? "#5b6661" : "#8a2a43"} transform={t.rot ? `rotate(${t.rot} ${t.x} ${t.y})` : undefined}>{l.labels[t.key]}</text>)}
+    </g>
+  );
+}
+
 export default function MallLayout({ lots, l, today, lang }: { lots: LotView[]; l: L; today: string; lang: "en" | "id" }) {
   const [mode, setMode] = useState<Mode>("theme");
   const [sel, setSel] = useState<string | null>(null);
   const [zoom, setZoom] = useState(0);
+  const [view, setView] = useState<PlanView>("today");
+  const fut = view === "today" ? null : FUTURE[view];
+  const vb = fut ? fut.view : { x: 0, y: 0, w: PLAN.W, h: PLAN.H };
   const plus = (d: number) => new Date(Date.parse(today) + d * 864e5).toISOString().slice(0, 10);
   const in6 = plus(183), in12 = plus(365);
   const fmtDate = (iso: string | null) => (iso ? new Date(iso + "T00:00:00Z").toLocaleDateString(lang === "id" ? "id-ID" : "en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "–");
@@ -151,6 +175,12 @@ export default function MallLayout({ lots, l, today, lang }: { lots: LotView[]; 
   return (
     <div className="mall">
       <div className="mall-tools">
+        <span className="muted small">{l.future.show}</span>
+        {(["today", "new", "old"] as const).map((k) => (
+          <button key={k} className={"chip" + (view === k ? " chip-on" : "")} aria-pressed={view === k} onClick={() => setView(k)}>{l.future.views[k]}</button>
+        ))}
+      </div>
+      <div className="mall-tools">
         <span className="muted small">{l.colorBy}</span>
         {(["theme", "scheme", "expiry", "group", "flyer"] as const).map((k) => (
           <button key={k} className={"chip" + (mode === k ? " chip-on" : "")} onClick={() => setMode(k)}>{l.by[k]}</button>
@@ -163,16 +193,18 @@ export default function MallLayout({ lots, l, today, lang }: { lots: LotView[]; 
       <div className="mall-legend">
         {legend.map(([n, c]) => <span key={n}><i style={{ background: swatch(c) }} />{n}</span>)}
         {mode !== "flyer" && <><span><i style={{ background: swatch("url(#hatch)") }} />{l.vacant}</span><span><i style={{ background: "#cfe3f7", outline: "1.5px dashed #3b82f6", outlineOffset: -1.5 }} />{l.upcoming}</span></>}
+        {fut && <span><i style={{ background: "#f3d9df", outline: "1.5px dashed #a83a55", outlineOffset: -1.5 }} />{l.future.next}</span>}
         {lots.some((u) => u.changed) && <span><i className="chg" />{l.changedSince}</span>}
       </div>
 
       <div className="plan-wrap">
-        <svg viewBox={`0 0 ${PLAN.W} ${PLAN.H}`} className="plan" style={{ width: `${ZOOMS[zoom] * 100}%` }} role="img" aria-label="Villaggio floor plan">
+        <svg viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} className="plan" style={{ width: `${ZOOMS[zoom] * 100}%` }} role="img" aria-label="Villaggio floor plan">
           <defs>
             <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
               <rect width="7" height="7" fill="#e6e9e7" /><line x1="0" y1="0" x2="0" y2="7" stroke="#c9d0cc" strokeWidth="3" />
             </pattern>
           </defs>
+          {fut && <FutureShapes f={fut} l={l.future} />}
           <rect x={PLAN.corridor.x} y={PLAN.corridor.y} width={PLAN.corridor.w} height={PLAN.corridor.h} fill="#f3f1ea" />
           <polygon points={PLAN.hall} fill="#f6efd2" />
           {PLAN.zoneLabels.map((z) => {
@@ -203,6 +235,7 @@ export default function MallLayout({ lots, l, today, lang }: { lots: LotView[]; 
         </svg>
       </div>
 
+      {fut && <p className="small" style={{ margin: "10px 0 0" }}>{l.future.notes[view]}</p>}
       <div className="mall-foot">
         <span className="muted tiny">{zoneStats.map((z) => `${l.zones[z.z] ?? title(z.z)} ${Math.round(z.total).toLocaleString()} ${l.sqm} · ${Math.round(z.occ * 100)}%`).join("   ·   ")}</span>
         {off.length > 0 && (

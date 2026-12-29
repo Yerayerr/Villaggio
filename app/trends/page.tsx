@@ -107,7 +107,7 @@ export default async function Trends() {
 
   const list = (a: string[]) => a.map(titleCase).join(", ");
 
-  // compare this week's lots with the printed flyer
+  // compare this week's lots with the website map
   const byUnit = new Map<string, { unit: string; store: string; status: string; sqm: number }>();
   for (const u of units) {
     const p = byUnit.get(u.unit);
@@ -119,15 +119,15 @@ export default async function Trends() {
   const andList = (a: string[], and: string) => (a.length > 1 ? `${a.slice(0, -1).join("; ")} ${and} ${a.at(-1)}` : a[0] ?? "");
   const flyerParts = [
     ...(fClosed.length ? [L(`${andList(fClosed.map((u) => `${u.was.join("/")} (${u.unit})`), "and")} ${fClosed.length === 1 ? "has" : "have"} closed since, ${sumSqm(fClosed)} m² in all.`, `${andList(fClosed.map((u) => `${u.was.join("/")} (${u.unit})`), "dan")} sudah tutup, total ${sumSqm(fClosed)} m².`)] : []),
-    ...fNew.map((u) => L(`${titleCase(u.store)} took ${u.unit}, which the flyer shows as ${u.was.length ? u.was.join("/") : "coming soon"}.`, `${titleCase(u.store)} mengisi ${u.unit}, yang di flyer tertulis ${u.was.length ? u.was.join("/") : "coming soon"}.`)),
-    ...(fStill.length ? [L(`${fStill.length} lots the flyer marks as coming soon are still empty (${sumSqm(fStill)} m²: ${fStill.map((u) => u.unit).join("; ")}).`, `${fStill.length} unit yang di flyer tertulis coming soon masih kosong (${sumSqm(fStill)} m²: ${fStill.map((u) => u.unit).join("; ")}).`)] : []),
+    ...fNew.map((u) => L(`${titleCase(u.store)} took ${u.unit}, which the website map shows as ${u.was.length ? u.was.join("/") : "coming soon"}.`, `${titleCase(u.store)} mengisi ${u.unit}, yang di peta website tertulis ${u.was.length ? u.was.join("/") : "coming soon"}.`)),
+    ...(fStill.length ? [L(`${fStill.length} lots the website map marks as coming soon are still empty (${sumSqm(fStill)} m²: ${fStill.map((u) => u.unit).join("; ")}).`, `${fStill.length} unit yang di peta website tertulis coming soon masih kosong (${sumSqm(fStill)} m²: ${fStill.map((u) => u.unit).join("; ")}).`)] : []),
   ];
   const insights: string[] = [
     occYearAgo != null
       ? L(`Operational occupancy is ${pct(k.occupancy, 1, lang)}, ${k.occupancy >= occYearAgo ? "up" : "down"} from ${pct(occYearAgo, 1, lang)} a year ago. ${sqm(k.vacantSqm)} m² sits empty across ${k.vacantLots} lots.`, `Okupansi operasional ${pct(k.occupancy, 1, lang)}, ${k.occupancy >= occYearAgo ? "naik" : "turun"} dari ${pct(occYearAgo, 1, lang)} setahun lalu. ${sqm(k.vacantSqm)} m² kosong di ${k.vacantLots} unit.`)
       : L(`Operational occupancy is ${pct(k.occupancy, 1, lang)}.`, `Okupansi operasional ${pct(k.occupancy, 1, lang)}.`),
     L(`In the last 12 months ${opened.length} stores opened (${list(opened.map((s) => s.store))}) and ${closed.length} closed (${list(closed.map((s) => s.store))}).`, `Dalam 12 bulan terakhir ${opened.length} toko buka (${list(opened.map((s) => s.store))}) dan ${closed.length} tutup (${list(closed.map((s) => s.store))}).`),
-    ...(flyerParts.length ? [L("Against the printed flyer: ", "Dibanding flyer: ") + flyerParts.join(" ")] : []),
+    ...(flyerParts.length ? [L("Against the website map: ", "Dibanding peta website: ") + flyerParts.join(" ")] : []),
     ...(coming.length ? [L(`Signed and opening: ${coming.map((s) => `${titleCase(s.store)} on ${s.unit} (${dateLabel(s.start_date, lang)})`).join(", ")}.`, `Sudah deal dan akan buka: ${coming.map((s) => `${titleCase(s.store)} di ${s.unit} (${dateLabel(s.start_date, lang)})`).join(", ")}.`)] : []),
     ...(zoneVac.length ? [L(`Vacancy is highest in ${x.zones[zoneVac[0].z] ?? titleCase(zoneVac[0].z)} at ${pct(zoneVac[0].vac / zoneVac[0].tot, 0, lang)} of its area (${zoneVac[0].lots.join(", ")}).`, `Kekosongan tertinggi di ${x.zones[zoneVac[0].z] ?? titleCase(zoneVac[0].z)}, ${pct(zoneVac[0].vac / zoneVac[0].tot, 0, lang)} dari luasnya (${zoneVac[0].lots.join(", ")}).`)] : []),
     L(`Food & beverage holds ${pct(fbNow, 1, lang)} of trading area, against ${pct(fbThen, 1, lang)} a year ago.`, `Makanan & minuman menempati ${pct(fbNow, 1, lang)} area beroperasi, dibanding ${pct(fbThen, 1, lang)} setahun lalu.`),
@@ -201,7 +201,7 @@ export default async function Trends() {
 
         <div className="card span-4" id="layout">
           <div className="card-head"><h3>{x.layout}</h3><span className="muted small">{x.layoutSub}</span></div>
-          <MallLayout lots={lots} today={today} lang={lang} l={{ colorBy: x.colorBy, by: x.by, vacant: x.vacant, upcoming: x.upcoming, other: x.other, ends6: x.ends6, ends12: x.ends12, later: x.later, lotHistory: x.lotHistory, zones: x.zones, themes: x.themes, schemes: t.schemes, changedSince: x.changedSince, rent: t.colRent, sc: L("Service charge", "Service charge"), lease: L("Lease", "Sewa"), sqm: "m²", flyer: x.flyerSt, onFlyer: x.onFlyer, notOnMap: x.notOnMap, zoom: x.zoom, places: x.places }} />
+          <MallLayout lots={lots} today={today} lang={lang} l={{ colorBy: x.colorBy, by: x.by, vacant: x.vacant, upcoming: x.upcoming, other: x.other, ends6: x.ends6, ends12: x.ends12, later: x.later, lotHistory: x.lotHistory, zones: x.zones, themes: x.themes, schemes: t.schemes, changedSince: x.changedSince, rent: t.colRent, sc: L("Service charge", "Service charge"), lease: L("Lease", "Sewa"), sqm: "m²", flyer: x.flyerSt, onFlyer: x.onFlyer, notOnMap: x.notOnMap, zoom: x.zoom, places: x.places, future: x.future }} />
           <p className="muted tiny">{x.flyerNote}</p>
         </div>
 
