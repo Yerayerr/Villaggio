@@ -121,3 +121,5 @@ alter table public.tenants add column contract_type text check (contract_type in
 --   public.update_special_term(p_token, p_id, p_tenant_id, p_applies_to, p_type, p_scheme_details, p_description, p_monthly_impact, p_start, p_end)
 --   public.delete_special_term(p_token, p_id)
 --   special_terms.updated_at marks entries changed on the site.
+
+-- Dec 29 2026: letters and memos uploaded on the site, see supabase/migrations/20261229_documents.sql
