@@ -174,7 +174,10 @@ function build() {
     { key: "FRENCH COLONIAL", x: 1330, y: CY + 44 },
     { key: "FOOD TEMPTATION", x: right - 125, y: 112 },
   ];
-  return { W, H: 450, slots, feats, hall, corridor, zoneLabels };
+  const pisa = feats.find((f) => f.key === "Gate Pisa")!, east = slots.find((s) => s.id === "F-083")!;
+  // x positions the future phase lines up with (lib/expansion.ts)
+  const anchors = { pisa: pisa.x, pisaEnd: pisa.x + pisa.w, eastRow: east.x, paris: n1 + 64, parisEnd: n1 + 102, mkEnd: n1 + 206, oxford: n2 };
+  return { W, H: 450, slots, feats, hall, corridor, zoneLabels, anchors };
 }
 
 export const PLAN = build();

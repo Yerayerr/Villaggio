@@ -201,7 +201,7 @@ export default async function Trends() {
 
         <div className="card span-4" id="layout">
           <div className="card-head"><h3>{x.layout}</h3><span className="muted small">{x.layoutSub}</span></div>
-          <MallLayout lots={lots} today={today} lang={lang} l={{ colorBy: x.colorBy, by: x.by, vacant: x.vacant, upcoming: x.upcoming, other: x.other, ends6: x.ends6, ends12: x.ends12, later: x.later, lotHistory: x.lotHistory, zones: x.zones, themes: x.themes, schemes: t.schemes, changedSince: x.changedSince, rent: t.colRent, sc: L("Service charge", "Service charge"), lease: L("Lease", "Sewa"), sqm: "m²", flyer: x.flyerSt, onFlyer: x.onFlyer, notOnMap: x.notOnMap, zoom: x.zoom, places: x.places }} />
+          <MallLayout lots={lots} today={today} lang={lang} l={{ colorBy: x.colorBy, by: x.by, vacant: x.vacant, upcoming: x.upcoming, other: x.other, ends6: x.ends6, ends12: x.ends12, later: x.later, lotHistory: x.lotHistory, zones: x.zones, themes: x.themes, schemes: t.schemes, changedSince: x.changedSince, rent: t.colRent, sc: L("Service charge", "Service charge"), lease: L("Lease", "Sewa"), sqm: "m²", flyer: x.flyerSt, onFlyer: x.onFlyer, notOnMap: x.notOnMap, zoom: x.zoom, places: x.places, future: x.future }} />
           <p className="muted tiny">{x.flyerNote}</p>
         </div>
 
