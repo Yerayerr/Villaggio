@@ -3,7 +3,7 @@ export type Lang = "en" | "id";
 const en = {
   changes: "What changed",
   upload: "Update data",
-  uploadSub: "Upload this week's occupancy and renewal databases. The dashboard updates right away and keeps a copy of each week to compare with.",
+  uploadSub: "Upload this week's occupancy and renewal databases. The dashboard updates right away and keeps a copy of each week to compare with. Letters and memos go in the box below.",
   uploadT: { occ: "Occupancy database (.xlsx)", ren: "Renewal database (.xlsx)", pw: "File password", pwHint: "Used only to open the files; it isn't saved.", submit: "Upload and update", working: "Reading the files…", done: "Updated.", seeChanges: "See what changed" },
   history2: "Upload history",
   uploadedAt: "Uploaded", reportDate: "Report date", storesCol: "Stores", occCol: "Occupancy",
@@ -132,7 +132,7 @@ type Dict = typeof en;
 const id: Dict = {
   changes: "Perubahan",
   upload: "Perbarui data",
-  uploadSub: "Unggah database okupansi dan renewal minggu ini. Dasbor langsung diperbarui dan menyimpan salinan tiap minggu untuk dibandingkan.",
+  uploadSub: "Unggah database okupansi dan renewal minggu ini. Dasbor langsung diperbarui dan menyimpan salinan tiap minggu untuk dibandingkan. Surat dan memo masuk ke kotak di bawah.",
   uploadT: { occ: "Database okupansi (.xlsx)", ren: "Database renewal (.xlsx)", pw: "Password file", pwHint: "Hanya dipakai untuk membuka file; tidak disimpan.", submit: "Unggah dan perbarui", working: "Membaca file…", done: "Diperbarui.", seeChanges: "Lihat perubahan" },
   history2: "Riwayat unggahan",
   uploadedAt: "Diunggah", reportDate: "Tanggal laporan", storesCol: "Toko", occCol: "Okupansi",

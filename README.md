@@ -78,3 +78,11 @@ Local run: `XLSX_PASSWORD=... node scripts/build_snapshot.mjs occ.xlsx ren.xlsx 
 - **Budget vs actual** (`/budget`): the monthly report. KPI actual vs Budget 2026 per month or year to date, the reasons for the variance (from the Leasing Income Report lot lines), the analyst notes from the KPI report, a 2025–2027 chart and the Budget 2027 year view. Tables `kpi_monthly`, `kpi_lot`, `kpi_notes`; logic in `lib/bva.ts`. These tables are loaded by hand when a new monthly report or budget arrives.
 
 Recommended actions on each page are worked out from the data in `lib/insights.ts`.
+
+## Letters and memos (Upload page)
+
+- The browser reads the PDF or photo itself (`lib/scan.ts`: pdf.js + Tesseract Indonesian, served from `public/ocr`, copied there by `scripts/copy-ocr.mjs` before dev and build). The file is never uploaded.
+- `lib/letters.ts` turns the text into draft changes (tenant, dates, relief, % and minimum rent). `components/DocumentForm.tsx` shows them next to the page for editing and asks which value to use when the dashboard already has another.
+- `/api/documents` saves through `save_document` (undo with `undo_document`). Dates go into `confirmed_overrides`, so the weekly Excel upload doesn't put the old ones back.
+- `/api/upload` first calls `check_upload`: if the Excel now gives a new date for something saved from a letter, the page asks before `ingest_with_choices` runs.
+- Letters, their text and figures stay out of this repository.

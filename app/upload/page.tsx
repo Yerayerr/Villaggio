@@ -1,15 +1,27 @@
 import Shell from "@/components/Shell";
+import DocumentForm, { type SavedDoc } from "@/components/DocumentForm";
+import DocumentList from "@/components/DocumentList";
 import UploadForm from "@/components/UploadForm";
 import { getSnapshots } from "@/lib/changes";
-import { getRecommendations } from "@/lib/data";
+import { getLeaseTerms, getRecommendations, getSpecialTerms, getTenants } from "@/lib/data";
 import { dateLabel, pct } from "@/lib/format";
 import { getLang } from "@/lib/lang";
+import { supabase } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
 
+/** Saved letters and the dates they fixed; only the server key can read these. */
+async function getDocumentContext(): Promise<{ documents: SavedDoc[]; dates: Record<string, { value: string; note: string | null }> }> {
+  const token = process.env.UPLOAD_TOKEN;
+  if (!token) return { documents: [], dates: {} };
+  const { data, error } = await supabase.rpc("document_context", { p_token: token });
+  if (error) throw new Error(error.message);
+  return data;
+}
+
 export default async function Upload() {
-  const { lang, t } = await getLang();
-  const [snaps, recs] = await Promise.all([getSnapshots(), getRecommendations()]);
+  const { lang, t, x } = await getLang();
+  const [snaps, recs, tenants, terms, relief, saved] = await Promise.all([getSnapshots(), getRecommendations(), getTenants(), getLeaseTerms(), getSpecialTerms(), getDocumentContext()]);
   const fmtTime = (iso: string) =>
     new Date(iso).toLocaleString(lang === "id" ? "id-ID" : "en-GB", { timeZone: "Asia/Jakarta", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
   return (
@@ -22,7 +34,7 @@ export default async function Upload() {
       </div>
       <div className="grid">
         <div className="card span-2">
-          <UploadForm t={t.uploadT} />
+          <UploadForm t={t.uploadT} lang={lang} />
         </div>
         <div className="card span-2">
           <div className="card-head"><h3>{t.history2}</h3></div>
@@ -42,6 +54,15 @@ export default async function Upload() {
             </table>
           )}
         </div>
+        <div className="card span-4" id="letters">
+          <DocumentForm lang={lang} applies={x.applies} types={t.types} data={{
+            docs: saved.documents, dates: saved.dates,
+            tenants: tenants.map((n) => ({ id: n.id, name: n.name, unit: n.unit, sqm: n.sqm, status: n.status, scheme: n.scheme, lease_start: n.lease_start, lease_end: n.lease_end, contract_start: n.contract_start, first_opened: n.first_opened })).sort((a, b) => a.name.localeCompare(b.name)),
+            terms: terms.map(({ id, tenant_id, kind, start_date, end_date, min_rent, rent_pct }) => ({ id, tenant_id, kind, start_date, end_date, min_rent, rent_pct })),
+            relief: relief.map(({ id, tenant_id, type, applies_to, description, start_date, end_date, monthly_impact }) => ({ id, tenant_id, type, applies_to, description, start_date, end_date, monthly_impact })),
+          }} />
+        </div>
+        <div className="card span-4"><DocumentList docs={saved.documents} lang={lang} /></div>
       </div>
     </Shell>
   );
