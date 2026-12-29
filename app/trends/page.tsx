@@ -2,7 +2,7 @@ import Shell from "@/components/Shell";
 import Actions from "@/components/Actions";
 import TrendChart from "@/components/TrendChart";
 import MallLayout, { type LotView } from "@/components/MallLayout";
-import { getLeaseTerms, getMonthlyKpis, getSnapshotUnits, getSpecialTerms, getTenantMonths, getTenants, getUnitHistory, getUnits, type Stay, getTenantOutlook } from "@/lib/data";
+import { getLeaseTerms, getMonthlyKpis, getSnapshotUnits, getSpecialTerms, getTenantMonths, getTenants, getUnitHistory, getUnits, type Stay, getTenantOutlook, outlookFor } from "@/lib/data";
 import { getSnapshots } from "@/lib/changes";
 import { dateLabel, monthLabel, monthShort, pct, rp, shiftMonth, titleCase } from "@/lib/format";
 import { getLang } from "@/lib/lang";
@@ -42,6 +42,11 @@ export default async function Trends() {
   const today = jakartaToday();
   const [kpisAll, tenants, terms, special, units, stays, snaps] = await Promise.all([getMonthlyKpis(), getTenants(), getLeaseTerms(), getSpecialTerms(), getUnits(), getUnitHistory(), getSnapshots().catch(() => [])]);
   const k = leasingKpis(units);
+  // stores whose lease ended on paper only, for a scheme change (Puma): they are not closings
+  const schemeChanges = (await getTenantOutlook()).filter((o) => o.kind === "scheme_change");
+  const reserved = schemeChanges.flatMap((o) => (o.unit ? [o.unit] : []));
+  const staying = (store: string) => !!outlookFor(schemeChanges, store);
+  const isReserved = (unit: string) => reserved.some((r) => overlaps(r, unit));
   const kpis = kpisAll.filter((r) => r.sales > 0);
   const latest = kpis.at(-1)!.month;
   const sqm = (v: number) => v.toLocaleString(lang === "id" ? "id-ID" : "en-US", { maximumFractionDigits: 0 });
@@ -66,14 +71,14 @@ export default async function Trends() {
   }
   const yearAgo = addDays(today, -365);
   const opened = [...first.values()].filter((s) => s.start_date >= yearAgo && s.start_date <= today);
-  const closed = [...last.values()].filter((s) => s.end_date && s.end_date >= yearAgo && s.end_date < today);
+  const closed = [...last.values()].filter((s) => s.end_date && s.end_date >= yearAgo && s.end_date < today && !staying(s.store));
   const coming = [...first.values()].filter((s) => s.start_date > today);
 
   // quarterly movement since the opening year
   const q = (d: string) => `${d.slice(0, 4)} Q${Math.ceil(Number(d.slice(5, 7)) / 3)}`;
   const quarters = new Map<string, { o: number; c: number; net: number }>();
   for (const s of first.values()) if (s.start_date >= "2024-01-01" && s.start_date <= today) { const e = quarters.get(q(s.start_date)) ?? { o: 0, c: 0, net: 0 }; e.o++; e.net += s.sqm; quarters.set(q(s.start_date), e); }
-  for (const s of last.values()) if (s.end_date && s.end_date < today) { const e = quarters.get(q(s.end_date)) ?? { o: 0, c: 0, net: 0 }; e.c++; e.net -= s.sqm; quarters.set(q(s.end_date), e); }
+  for (const s of last.values()) if (s.end_date && s.end_date < today && !staying(s.store)) { const e = quarters.get(q(s.end_date)) ?? { o: 0, c: 0, net: 0 }; e.c++; e.net -= s.sqm; quarters.set(q(s.end_date), e); }
   const qRows = [...quarters.entries()].sort((a, b) => a[0].localeCompare(b[0]));
 
   // re-lets and lot changes over the last two years
@@ -114,11 +119,12 @@ export default async function Trends() {
     byUnit.set(u.unit, p ? { ...p, sqm: p.sqm + u.sqm, status: p.status === "occupied" ? p.status : u.status } : { unit: u.unit, store: u.store, status: u.status, sqm: u.sqm });
   }
   const vsFlyer = [...byUnit.values()].map((u) => { const fl = flyerOf(u.unit); return { ...u, st: flyerStatus(u.store, u.status, fl), was: fl.filter((f) => f !== COMING_SOON) }; });
-  const fClosed = vsFlyer.filter((u) => u.st === "closed"), fNew = vsFlyer.filter((u) => u.st === "new"), fStill = vsFlyer.filter((u) => u.st === "vacant");
+  const fClosed = vsFlyer.filter((u) => u.st === "closed" && !isReserved(u.unit)), fNew = vsFlyer.filter((u) => u.st === "new"), fStill = vsFlyer.filter((u) => u.st === "vacant");
   const sumSqm = (a: { sqm: number }[]) => sqm(a.reduce((t, u) => t + u.sqm, 0));
   const andList = (a: string[], and: string) => (a.length > 1 ? `${a.slice(0, -1).join("; ")} ${and} ${a.at(-1)}` : a[0] ?? "");
   const flyerParts = [
     ...(fClosed.length ? [L(`${andList(fClosed.map((u) => `${u.was.join("/")} (${u.unit})`), "and")} ${fClosed.length === 1 ? "has" : "have"} closed since, ${sumSqm(fClosed)} m² in all.`, `${andList(fClosed.map((u) => `${u.was.join("/")} (${u.unit})`), "dan")} sudah tutup, total ${sumSqm(fClosed)} m².`)] : []),
+    ...vsFlyer.filter((u) => u.st === "closed" && isReserved(u.unit)).map((u) => L(`${u.was.join("/")} (${u.unit}) is changing its scheme, not leaving; the occupancy database lists the lot as vacant for now.`, `${u.was.join("/")} (${u.unit}) ganti skema, bukan keluar; database okupansi mencatat unitnya kosong untuk sementara.`)),
     ...fNew.map((u) => L(`${titleCase(u.store)} took ${u.unit}, which the website map shows as ${u.was.length ? u.was.join("/") : "coming soon"}.`, `${titleCase(u.store)} mengisi ${u.unit}, yang di peta website tertulis ${u.was.length ? u.was.join("/") : "coming soon"}.`)),
     ...(fStill.length ? [L(`${fStill.length} lots the website map marks as coming soon are still empty (${sumSqm(fStill)} m²: ${fStill.map((u) => u.unit).join("; ")}).`, `${fStill.length} unit yang di peta website tertulis coming soon masih kosong (${sumSqm(fStill)} m²: ${fStill.map((u) => u.unit).join("; ")}).`)] : []),
   ];
@@ -148,7 +154,7 @@ export default async function Trends() {
     unit: u.unit, zone: zoneOf(u), sqm: u.sqm, store: u.store, status: u.status, scheme: u.scheme, theme: u.theme, className: u.class_name, group: u.retail_group,
     start: u.start_date, end: tenants.find((tn) => tn.name === u.tenant)?.lease_end ?? u.end_date,
     rent: u.monthly_rent ? `${rp(u.monthly_rent, lang)} ${t.perMonth}` : null, sc: u.monthly_sc ? `${rp(u.monthly_sc, lang)} ${t.perMonth}` : null,
-    changed: changed.has(u.unit),
+    changed: changed.has(u.unit), schemeChange: u.status === "vacant" && isReserved(u.unit),
     history: stays.filter((s) => overlaps(s.unit, u.unit)).sort((a, b) => b.start_date.localeCompare(a.start_date)).map((s) => ({ store: s.store, from: s.start_date, to: s.end_date })),
   }));
 
@@ -167,7 +173,7 @@ export default async function Trends() {
     `${burden.filter((b) => b.level === "unsustainable").length} tenant revenue sharing menanggung sewa dan service charge di atas kemampuannya (${burden.filter((b) => b.level === "unsustainable").slice(0, 4).map((b) => titleCase(b.p.name)).join(", ")}), dan ${burden.filter((b) => b.level === "stretched").length} lainnya sudah berat.`));
 
   const reminders = buildReminders(tenants, terms, special, today, lang);
-  const actions = buildActions({ lang, today, tenants, units, special, reminders, stays, reserved: (await getTenantOutlook()).filter((o) => o.kind === "scheme_change" && o.unit).map((o) => o.unit!) }).filter((a) => a.page === "trends");
+  const actions = buildActions({ lang, today, tenants, units, special, reminders, stays, reserved }).filter((a) => a.page === "trends");
 
   return (
     <Shell>
