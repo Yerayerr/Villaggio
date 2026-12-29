@@ -19,6 +19,7 @@ export type LotView = {
   rent: string | null;
   sc: string | null;
   changed: boolean;
+  schemeChange?: boolean; // lease ended on paper only, the store stays
   history: { store: string; from: string; to: string | null }[];
 };
 
@@ -138,7 +139,7 @@ export default function MallLayout({ lots, l, today, lang }: { lots: LotView[]; 
         else boxes.push({ x, y, w, h, t: t || undefined });
       }
       const flyer = [...new Set(ss.map((s) => s.flyer).filter((f): f is string => !!f))];
-      placed.push({ lot, boxes, flyer, fs: flyerStatus(lot.store, lot.status, flyer) });
+      placed.push({ lot, boxes, flyer, fs: lot.schemeChange ? "same" : flyerStatus(lot.store, lot.status, flyer) });
     }
     return { placed, off };
   }, [merged]);
