@@ -107,7 +107,7 @@ export default async function Trends() {
     const zl = units.filter((u) => zoneOf(u) === z);
     const tot = zl.reduce((a, u) => a + u.sqm, 0);
     const vac = zl.filter((u) => u.status !== "occupied").reduce((a, u) => a + u.sqm, 0);
-    return { z, tot, vac, lots: zl.filter((u) => u.status !== "occupied").map((u) => u.unit) };
+    return { z, tot, vac, lots: [...new Set(zl.filter((u) => u.status !== "occupied").map((u) => u.unit))] };
   }).filter((z) => z.vac > 0 && z.tot > 100).sort((a, b) => b.vac / b.tot - a.vac / a.tot);
 
   const list = (a: string[]) => a.map(titleCase).join(", ");

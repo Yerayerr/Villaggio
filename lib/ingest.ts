@@ -52,6 +52,8 @@ export type UnitRow = {
   end_date: string | null;
   monthly_rent: number | null;
   monthly_sc: number | null;
+  /** false when the row's COUNT LOI or COUNT TENANT is 0: an extra row of a space already counted (e.g. Tory Burch's storage, Starbucks outside) */
+  counted: boolean;
 } & Attrs;
 
 /** One row per store per lot: who traded where, and when. */
@@ -100,7 +102,7 @@ const SCHEMES: Record<string, Scheme> = {
   "MULTI RENTAL": "flat",
 };
 // 1-based columns of the DATABASE sheet (header on row 9)
-const C = { timeline: 9, store: 11, year: 13, start: 19, end: 20, zone: 27, unit: 28, sqm: 29, cls: 30, theme: 31, segment: 32, unitType: 33, scheme: 34, areaType: 35, group: 37, company: 38, eb: 39, sc: 42, br: 43, mr: 44 };
+const C = { countLoi: 7, countTenant: 8, timeline: 9, store: 11, year: 13, start: 19, end: 20, zone: 27, unit: 28, sqm: 29, cls: 30, theme: 31, segment: 32, unitType: 33, scheme: 34, areaType: 35, group: 37, company: 38, eb: 39, sc: 42, br: 43, mr: 44 };
 const GROUPS: [RegExp, string][] = [[/\bMAP\b/, "MAP"], [/ERAJAYA|\bPT ERA\b/, "Erajaya"], [/BOGA/, "Boga"], [/KANMO/, "Kanmo"], [/ISMAYA/, "Ismaya"]];
 const clean = (v: string | null) => (!v || /^VACANT$/i.test(v) ? null : v.replace(/\s+/g, " ").trim());
 export function retailGroup(group: string | null, company: string | null): string | null {
@@ -200,6 +202,8 @@ export function readOccupancy(wb: ExcelJS.Workbook, tenantNames: string[]) {
   const present = rows.filter((r) => str(r[C.timeline]) === "PRESENT");
   const vacant = present.filter((r) => str(r[C.scheme]) === "VACANT" || /^VACANT/i.test(str(r[C.store]) ?? "") || /^[A-Z]{1,3} - \d/.test(str(r[C.store]) ?? ""));
   const sumSqm = (rs: Row[]) => rs.reduce((a, r) => a + (num(r[C.sqm]) ?? 0), 0);
+  // unit counts follow the file's COUNT LOI and COUNT TENANT columns, so a space split over two rows counts once (area still counts in full)
+  const counted = (r: Row) => (num(r[C.countLoi]) ?? 1) > 0 && (num(r[C.countTenant]) ?? 1) > 0;
 
   const byStore = new Map<string, Row[]>();
   for (const r of rows) {
@@ -283,6 +287,7 @@ export function readOccupancy(wb: ExcelJS.Workbook, tenantNames: string[]) {
       end_date: day(r[C.end]),
       monthly_rent: vac ? null : num(r[C.mr]),
       monthly_sc: vac ? null : num(r[C.sc]),
+      counted: counted(r),
       ...(vac ? { ...a, theme: null, class_name: null, segment: null, retail_group: null, company: null, experience: null } : a),
     };
   });
@@ -311,7 +316,7 @@ export function readOccupancy(wb: ExcelJS.Workbook, tenantNames: string[]) {
     units,
     history: [...stays.values()].sort((a, b) => a.start_date.localeCompare(b.start_date)),
     attrs,
-    occupancy: { total_sqm: sumSqm(present), occupied_sqm: sumSqm(present) - sumSqm(vacant), vacant_units: vacant.length, occupied_units: present.length - vacant.length },
+    occupancy: { total_sqm: sumSqm(present), occupied_sqm: sumSqm(present) - sumSqm(vacant), vacant_units: vacant.filter(counted).length, occupied_units: present.filter((r) => counted(r) && !vacant.includes(r)).length },
   };
 }
 

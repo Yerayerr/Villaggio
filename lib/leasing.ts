@@ -33,7 +33,7 @@ export function leasingKpis(units: Unit[]) {
     let: let_,
     occupancy: nla ? let_ / nla : 0,
     vacantSqm: nla - let_,
-    vacantLots: units.filter((u) => u.status !== "occupied").length,
+    vacantLots: units.filter((u) => u.status !== "occupied" && u.counted !== false).length,
     rent,
     sc,
     avgRent: let_ ? rent / let_ : 0,

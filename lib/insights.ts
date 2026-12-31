@@ -24,7 +24,7 @@ export function buildActions(args: { lang: Lang; today: string; tenants: Tenant[
 
   // vacancy: biggest empty lots first
   // lots kept for a tenant that is only changing its lease scheme (see the Budget vs actual tenant plan) are not offered for re-letting
-  const vacant = units.filter((u) => u.status === "vacant" && !reserved.has(u.unit)).sort((a, b) => b.sqm - a.sqm);
+  const vacant = units.filter((u) => u.status === "vacant" && u.counted !== false && !reserved.has(u.unit)).sort((a, b) => b.sqm - a.sqm);
   const lotLabel = (u: Unit) => {
     const ex = u.store.replace(/^VACANT\s*/i, "");
     const named = ex && !/^[A-Z]{1,3} - \d/.test(ex) ? ` ${titleCase(ex)}` : "";

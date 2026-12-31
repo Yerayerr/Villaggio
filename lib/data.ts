@@ -165,6 +165,8 @@ export type Unit = {
   end_date: string | null;
   monthly_rent: number | null;
   monthly_sc: number | null;
+  /** false for an extra row of a space already counted (COUNT LOI / COUNT TENANT = 0 in the occupancy database) */
+  counted?: boolean;
   theme: string | null;
   class_name: string | null;
   area_type: string | null;
